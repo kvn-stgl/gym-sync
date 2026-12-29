@@ -84,8 +84,8 @@ Gym Sync is not directed at children.
 
 ## Changes
 
-Changes to this policy are published on this page with a new date. Earlier versions are in the [history of the repository](https://github.com/kvn-stgl/lanista-sync/commits/main/docs/PRIVACY.md).
+Changes to this policy are published on this page with a new date. Earlier versions are in the [history of the repository](https://github.com/kvn-stgl/gym-sync/commits/main/docs/PRIVACY.md).
 
 ## Contact
 
-Questions and requests: [open an issue on GitHub](https://github.com/kvn-stgl/lanista-sync/issues) or use the contact address in the Google Play listing.
+Questions and requests: [open an issue on GitHub](https://github.com/kvn-stgl/gym-sync/issues) or use the contact address in the Google Play listing.
