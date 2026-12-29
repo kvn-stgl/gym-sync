@@ -6,7 +6,7 @@ homepage and the store graphics. Group and path names are the hooks for the anim
 drawables (see gen_anim.py).
 
 Run from the project folder:
-    python3 tools/gen_art.py [res dir] [svg dir]
+    python3 tools/gen_art.py [res dir] [svg dir] [res dir of debug builds]
 """
 import math
 import os
@@ -14,6 +14,7 @@ import sys
 
 RES = sys.argv[1] if len(sys.argv) > 1 else "app/src/main/res"
 SVG = sys.argv[2] if len(sys.argv) > 2 else "build/art"
+DEBUG_RES = sys.argv[3] if len(sys.argv) > 3 else "app/src/debug/res"
 
 # Brand colours, the same as Brand in ui/theme/Color.kt
 TEAL = "#0E8C78"
@@ -324,6 +325,34 @@ def icon_monochrome():
     ]
 
 
+# Debug builds: other colours, and a bug in the gap of the ring, which also shows in a themed (one-colour) icon
+AMBER_DEEP = "#D97706"
+
+
+def bug(color):
+    """Centre of the gap that RING_FILL leaves, head up."""
+    angle = math.radians(360 * (1 + RING_FILL) / 2)
+    x, y = C + RING_R * math.sin(angle), C - RING_R * math.cos(angle)
+    legs = " ".join(f"M{f(x + s * 2.5)},{f(y + dy)} L{f(x + s * 6.2)},{f(y + dy + bend)}"
+                    for s in (-1, 1) for dy, bend in ((-1.8, -2.4), (1, 0), (3.6, 2.4)))
+    return [
+        P(legs, stroke=color, width=1.4),
+        P(rrect(x - 3.6, y - 3.6, 7.2, 10, 3.6), fill=color),
+        P(circle(x, y - 4.6, 2.4), fill=color),
+    ]
+
+
+def debug_icon_background():
+    return [P("M0,0 H108 V108 H0 Z", fill=Gradient(0, 0, 108, 108, [(0, AMBER), (1, AMBER_DEEP)]))]
+
+
+def debug_icon_foreground():
+    return [
+        P(ring(C, C, RING_R), stroke=WHITE, width=RING_W, trim_end=RING_FILL, length=ring_len(RING_R)),
+        P(dumbbell(C, C, 26.0), fill=TEAL_DEEP),
+    ] + bug(TEAL_DEEP)
+
+
 # ---------------------------------------------------------------- illustrations (240 x 160)
 
 W, H = 240.0, 160.0
@@ -463,6 +492,10 @@ def main():
     write(os.path.join(d, "ic_launcher_monochrome.xml"), vector_xml(108, 108, icon_monochrome(), comment=GENERATED))
     write(os.path.join(SVG, "icon.svg"), svg(108, 108, icon_background() + icon_foreground(), px=(512, 512)))
     write(os.path.join(SVG, "icon-foreground.svg"), svg(108, 108, icon_foreground(), px=(512, 512)))
+    for layer, scene in (("background", debug_icon_background()), ("foreground", debug_icon_foreground()),
+                         ("monochrome", icon_monochrome() + bug("#000000"))):
+        write(os.path.join(DEBUG_RES, "drawable", f"ic_launcher_debug_{layer}.xml"), vector_xml(108, 108, scene, comment=GENERATED))
+    write(os.path.join(SVG, "icon-debug.svg"), svg(108, 108, debug_icon_background() + debug_icon_foreground(), px=(512, 512)))
     # Rounded logo tile for the homepage
     write(os.path.join(SVG, "logo.svg"), svg(108, 108, [P(rrect(0, 0, 108, 108, 26), fill=Gradient(0, 0, 108, 108, [(0, TEAL), (1, TEAL_DEEP)]))] + icon_foreground()))
     for name, scene in ICONS.items():
