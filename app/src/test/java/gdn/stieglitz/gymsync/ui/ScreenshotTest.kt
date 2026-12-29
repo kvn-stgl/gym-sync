@@ -165,22 +165,22 @@ class ScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "+h2900dp-xhdpi")
+    @Config(qualifiers = "+h5300dp-xhdpi")
     fun measurementLight() = measurement("measurement")
 
     @Test
-    @Config(qualifiers = "+h3900dp-xhdpi")
+    @Config(qualifiers = "+h6600dp-xhdpi")
     fun measurementDarkOpen() = measurement("measurement_open_dark", ThemeMode.DARK, listOf("Biological age", "Training zones", "Recommendations"), BodySamples.first)
 
     @Test
-    @Config(qualifiers = "+de-h3900dp-xhdpi")
+    @Config(qualifiers = "+de-h6600dp-xhdpi")
     fun measurementGermanOpen() {
         Locale.setDefault(Locale.GERMAN)
         measurement("measurement_open_de", open = listOf("Biologisches Alter", "Trainingsbereiche", "Empfehlungen"), m = BodySamples.before)
     }
 
     @Test
-    @Config(qualifiers = "+de-w320dp-h7000dp-xhdpi", fontScale = 1.8f)
+    @Config(qualifiers = "+de-w320dp-h12500dp-xhdpi", fontScale = 1.8f)
     fun measurementLargeType() {
         Locale.setDefault(Locale.GERMAN)
         measurement("measurement_large_type_de", open = listOf("Biologisches Alter", "Trainingsbereiche", "Empfehlungen"))
@@ -188,7 +188,7 @@ class ScreenshotTest {
 
     /** A region and a share that are missing, and a region chosen in the figure */
     @Test
-    @Config(qualifiers = "+h2900dp-xhdpi")
+    @Config(qualifiers = "+h5300dp-xhdpi")
     fun measurementMissingValues() {
         val m = BodySamples.latest.let {
             it.copy(muscleParts = it.muscleParts - gdn.stieglitz.gymsync.data.BodyPart.LEFT_ARM,
@@ -200,7 +200,7 @@ class ScreenshotTest {
             compose.onNodeWithTag("composition").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)) }
             compose.onNodeWithText("Outside the cells").performClick()
             compose.onNode(androidx.compose.ui.test.hasContentDescription("What does this mean? Cell fitness")).performClick()
-            compose.onAllNodesWithTag("scale")[0].performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
+            compose.onAllNodesWithTag("scale")[1].performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
         }) { MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs)) }
     }
 

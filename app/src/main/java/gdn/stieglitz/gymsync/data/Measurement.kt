@@ -30,18 +30,29 @@ data class LedgerMeasurement(
     val heartRate: Double? = null,
     val oxygenPercent: Double? = null,
     val hrvMs: Double? = null,
-    /** Range the service considers normal */
+    /** Range the service considers normal for everybody */
     val hrvNormal: ValueRange? = null,
+    /** Range the service considers normal for this person; it needs several measurements for that */
+    val hrvOwnNormal: ValueRange? = null,
+    val heartRating: Rating? = null,
+    val oxygenRating: Rating? = null,
+    val hrvRating: Rating? = null,
+    /** Calculated when mapping, because the height itself is not kept */
+    val bmi: Double? = null,
 
     val muscle: RatedValue? = null,
     val muscleParts: Map<BodyPart, RatedValue> = emptyMap(),
     /** Share of the body weight in percent */
     val composition: Map<TissueKind, Double> = emptyMap(),
+    /** All fat of the body in kilograms */
+    val fatMass: RatedValue? = null,
+    /** What [fatMass] is made of, in kilograms; only the kinds of fat */
+    val fatParts: Map<TissueKind, Double> = emptyMap(),
     val visceralFat: RatedValue? = null,
     val waterInCellsKg: Double? = null,
     val waterOutsideCellsKg: Double? = null,
     val waterBalance: Rating? = null,
-    /** In degrees. Probably the phase angle, but that is not confirmed */
+    /** In degrees; the app of vicoach calls it the phase angle */
     val cellFitness: RatedValue? = null,
 
     val bioAge: RatedValue? = null,
@@ -53,7 +64,8 @@ data class LedgerMeasurement(
     val instant: Instant get() = OffsetDateTime.parse(time).toInstant()
 
     /** false if the service delivered nothing the app can use */
-    val hasValues get() = copy(inHealthConnect = emptySet(), hrvNormal = null, waterBalance = null, advice = null) !=
+    val hasValues get() = copy(inHealthConnect = emptySet(), hrvNormal = null, hrvOwnNormal = null, heartRating = null, oxygenRating = null, hrvRating = null,
+        waterBalance = null, advice = null) !=
         LedgerMeasurement(id, source, time, status, syncedAtMs)
 }
 
@@ -94,7 +106,13 @@ enum class BodyPart { LEFT_ARM, RIGHT_ARM, TRUNK, LEFT_LEG, RIGHT_LEG }
 @Serializable
 enum class TissueKind {
     /** All water of the body, not only that in the muscles */
-    WATER, MUSCLE_PROTEIN, PASSIVE_TISSUE, ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT
+    WATER, MUSCLE_PROTEIN, PASSIVE_TISSUE, ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT;
+
+    val isFat get() = this in FAT
+
+    companion object {
+        val FAT = listOf(ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT)
+    }
 }
 
 /** Stored by name: never rename an entry. */

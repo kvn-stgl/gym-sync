@@ -6,7 +6,7 @@ lang: de
 
 # Datenschutzerklärung
 
-*Gültig ab 29. Dezember 2026. [English version](../)*
+*Gültig ab 30. Dezember 2026. [English version](../)*
 
 Gym Sync überträgt deine eigenen Trainings und Körpermessungen aus den Diensten, die du verbindest (Lanista, Technogym und vicoach), nach Health Connect auf deinem Handy. Diese Seite sagt genau, was die App liest, wozu, und wohin die Daten gehen. Sie ist auch die Datenschutzerklärung für den Vertrieb über Google Play.
 
@@ -37,7 +37,7 @@ Nur wenn du vicoach verbindest: Zur Anmeldung schickt Gym Sync deine E-Mail-Adre
 
 Mit dieser Sitzung liest Gym Sync deine Nutzer-ID, die Liste deiner mescan-Körpermessungen und das Ergebnis jeder Messung (`api.vicoach.io` und `result-api.vicoach.io`). Dafür schickt es die Nutzer-ID, die ID der Messung und die Sprache für die Texte. Die Antworten enthalten auch Profildaten wie deinen Namen; Gym Sync verwendet und speichert sie nicht.
 
-Von jeder Messung behält die App auf dem Gerät: Zeitpunkt, Gewicht, Körperfett, fettfreie Masse, Körperwasser und seine Verteilung, Muskelmasse gesamt und je Körperbereich, Zusammensetzung des Körpers, Viszeralfett, Zellfitness, Herzfrequenz, Sauerstoffsättigung, Herzfrequenzvariabilität mit Normalbereich, biologisches Alter, Trainingsbereiche, die Bewertungen dieser Werte mit den Grenzen ihrer Stufen und die Empfehlungen, die vicoach dazu geschrieben hat. **Muskelmasse, Zusammensetzung, Wasserverteilung, Viszeralfett, Zellfitness, biologisches Alter, Trainingsbereiche, Bewertungen und Empfehlungen zeigt nur die App; sie gehen nicht nach Health Connect.** Die App ändert bei vicoach nichts. Für die Daten, die vicoach speichert, gilt dessen Datenschutzerklärung.
+Von jeder Messung behält die App auf dem Gerät: Zeitpunkt, Gewicht, BMI (berechnet aus der Größe im Ergebnis, die selbst nicht gespeichert wird), Körperfett, fettfreie Masse, Körperwasser und seine Verteilung, Muskelmasse gesamt und je Körperbereich, Zusammensetzung des Körpers, Fettmasse und ihre Teile, Viszeralfett, Zellfitness, Herzfrequenz, Sauerstoffsättigung, Herzfrequenzvariabilität mit dem allgemeinen und deinem eigenen Normalbereich, biologisches Alter, Trainingsbereiche, die Bewertungen dieser Werte mit den Grenzen ihrer Stufen und die Empfehlungen, die vicoach dazu geschrieben hat. **BMI, Muskelmasse, Fettmasse, Zusammensetzung, Wasserverteilung, Viszeralfett, Zellfitness, biologisches Alter, Trainingsbereiche, Bewertungen und Empfehlungen zeigt nur die App; sie gehen nicht nach Health Connect.** Die App ändert bei vicoach nichts. Für die Daten, die vicoach speichert, gilt dessen Datenschutzerklärung.
 
 ## Berechtigungen in Health Connect
 

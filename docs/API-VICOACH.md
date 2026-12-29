@@ -133,18 +133,20 @@ Paths are relative to `payload.result`. Every block has a `unit`; the app leaves
 | `muscleMass` | `total` | kg |
 | `muscleDistribution` | per `leftArm`, `rightArm`, `trunk`, `leftLeg`, `rightLeg`: `total`, `totalPercentAbsolute` | kg |
 | `water` | `total`, `intraCellularWater`, `extraCellularWater` | kg |
-| `waterBalance` | only its `rating` is used | |
+| `waterBalance` | only its `rating` is used, whose limits are in %. `waterBalance` is `extraCellularWater` / `total` × 100, which the app calculates itself | kg |
+| `fatMass` | `total`, made of `essentialFat`, `fatReserve`, `excessiveFat` (the same in percent of the body weight with the suffix `Percent`, not used) | kg |
 | `visceralFat` | `visceralFat` | kg |
 | `cellFitness` | `cellFitnessValue` | ° |
 | `ecg` | `avgHeartRate` | bpm |
 | `oxygen` | `spo2` | % |
-| `hrvWorkoutReadiness` | `rmssd`, `baselineStandard.min`, `baselineStandard.max` | ms |
+| `hrvWorkoutReadiness` | `rmssd`, `baselineStandard.min`, `baselineStandard.max`, `baselineIndividual` with the same fields or null. The texts in `rating.ranges` are words | ms |
 | `bioAge` | `bioAge` | empty |
 | `trainingRanges` | `trainingRanges` with `regenerativeMin`, `regenerativeMax`, `basicExtensiveMax`, `basicIntensiveMax`, `developmentMax`, `peakMax`; `rangesNotRecommended` | empty |
 
-- `overview.data` holds **percentages throughout**, also `fatMassValue` and `water`. Kilograms are in `muscleMass` and `water`.
+- `overview.data` holds **percentages throughout**, also `fatMassValue` and `water`. Kilograms are in `muscleMass`, `fatMass` and `water`.
 - `overview.data.water` is all body water, not the water in the muscles.
 - `rating.positionInRange` counts from 1 to `rating.numberOfRanges`. In the checked measurements a higher position was always the one vicoach rates better, also for fat and heart rate. `rating.ranges` has one text per position with its limits, such as `<1,5 kg`, `3,5-2,4kg` or `2 kg`, with or without spaces and unit. The app stores the numbers, and only if it understands every one of them; some ratings have words instead. The limits can differ between measurements. `ratedValue` is only a field name and not used.
+- `overview.userAtMeasurementTime.height` is in centimetres. The app calculates the BMI from it and does not keep the height.
 - `muscleDistribution.*.data.totalPercentAbsolute` is the share of the **body weight**, not of the muscles. The app does not use it and calculates the share of all muscles from the kilograms.
 - `measurementInfo.timestamp` is the time of the measurement in Unix milliseconds. There is no time zone.
 - `recommendations[]` lies next to `result`, not in it. `recommendation` was always the same as `what`.
@@ -163,7 +165,7 @@ Paths are relative to `payload.result`. Every block has a `unit`; the app leaves
 
 - Missing or implausible values are left out, never written as 0.
 - Muscle mass is not fat-free mass, so it is not written as `LeanBodyMassRecord`. The heart rate is an average of an ECG, not a resting heart rate.
-- Muscle mass, its distribution, visceral fat, cell fitness, biological age, training ranges and recommendations have no matching record. They are only shown in the app.
+- Muscle mass, its distribution, fat mass and its parts, visceral fat, cell fitness, biological age, training ranges and recommendations have no matching record. They are only shown in the app.
 - The app also leaves out what Health Connect refuses, such as a heart rate variability above 200 ms or a time in the future.
 - [A] The app uses the time zone of the phone for the measurement, because vicoach names none.
 

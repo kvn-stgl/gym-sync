@@ -54,12 +54,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -69,8 +71,10 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import gdn.stieglitz.gymsync.R
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.Rating
@@ -80,6 +84,7 @@ import gdn.stieglitz.gymsync.data.TrainingZones
 import gdn.stieglitz.gymsync.data.ValueRange
 import gdn.stieglitz.gymsync.data.ZoneKind
 import gdn.stieglitz.gymsync.ui.theme.levelColor
+import gdn.stieglitz.gymsync.ui.theme.onDataColor
 import gdn.stieglitz.gymsync.ui.theme.pairColors
 import gdn.stieglitz.gymsync.ui.theme.spacing
 import gdn.stieglitz.gymsync.ui.theme.tissueColor
@@ -92,6 +97,9 @@ import kotlin.math.abs
  */
 
 private val GAP = 2.dp
+
+/** Between two groups of a bar, wide enough to tell them apart at a glance */
+private val GROUP_GAP = 10.dp
 
 @Composable
 fun ratingText(rating: Rating): String = stringResource(R.string.rating_step, rating.position, rating.steps)
@@ -111,24 +119,35 @@ internal fun rangeText(range: StepRange, unit: String): String {
 }
 
 /**
+ * The limit between each two levels, so the scale can be read without a tap; null where the service
+ * named none. Scales run either way: more muscle is a higher level, more fat a lower one.
+ */
+internal fun limits(ranges: List<StepRange>): List<Double?> = ranges.zipWithNext { a, b ->
+    val aMin = a.min; val aMax = a.max; val bMin = b.min; val bMax = b.max
+    when {
+        aMin != null && bMax != null && aMin >= bMax -> aMin
+        aMax != null && bMin != null && aMax <= bMin -> bMin
+        else -> null
+    }
+}
+
+/**
  * The scale of the service. The steps have the same width, because they are levels and not an axis.
- * A tap on one says which values it stands for, if the service named them.
+ * Thin and with a marker, so it does not look like a [SegmentBar] of shares. A tap on a level says
+ * which values it stands for, if the service named them.
+ *
+ * @param value what stands above the marker; without it the level
  */
 @Composable
-fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Modifier = Modifier) {
+fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Modifier = Modifier, value: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val ranges = rating.ranges
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val own = ratingText(rating)
     val levels = ranges.mapIndexed { i, range -> "${stringResource(R.string.rating_level, i + 1)}: ${rangeText(range, unit)}" }
-    val segments = (0 until rating.steps).map { Segment(it.toFloat() / rating.steps, (it + 1f) / rating.steps, levelColor(it + 1, rating.steps)) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        SegmentBar(segments, selected, (listOf(own) + levels).joinToString(". "), "scale", bar = 8.dp, enabled = ranges.isNotEmpty(), overlay = {
-            val center = Offset((rating.position - 0.5f) / rating.steps * size.width - GAP.toPx() / 2, size.height / 2)
-            drawCircle(scheme.surfaceContainerLow, 10.dp.toPx(), center)
-            drawCircle(scheme.onSurface, 8.dp.toPx(), center)
-            drawCircle(scheme.surfaceContainerLow, 3.dp.toPx(), center)
-        }) { selected = it }
+        ScaleBar(rating.steps, rating, value ?: stringResource(R.string.rating_level, rating.position), (listOf(own) + levels).joinToString(". "),
+            selected, enabled = ranges.isNotEmpty()) { selected = it }
         if (ranges.isNotEmpty()) {
             val shown = selected ?: (rating.position - 1)
             val text = if (shown == rating.position - 1) stringResource(R.string.range_own, levels[shown]) else levels[shown]
@@ -138,6 +157,64 @@ fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Mod
             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
 }
+
+/**
+ * The levels as a thin bar, the limits between them below, and which end is the better one. Always
+ * equally high, so nothing jumps when a value appears on it.
+ *
+ * @param rating where the marker with [value] stands; without it the bar only explains the levels
+ */
+@Composable
+internal fun ScaleBar(steps: Int, rating: Rating?, value: String?, description: String, selected: Int? = null, enabled: Boolean = false, tag: String = "scale", onSelect: (Int?) -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    val segments = (0 until steps).map { Segment(it.toFloat() / steps, (it + 1f) / steps, levelColor(it + 1, steps)) }
+    val at = rating?.let { (it.position - 0.5f) / steps }
+    val between = limits(rating?.ranges.orEmpty()).mapIndexedNotNull { i, limit -> limit?.let { (i + 1f) / steps to Fmt.num(it) } }
+    Column {
+        // The bar is as high as a finger needs, its texts belong right next to what is drawn
+        Column(verticalArrangement = Arrangement.spacedBy(if (enabled) (-10).dp else 0.dp)) {
+            BarTexts(listOfNotNull(if (at != null && value != null) at to value else null), MaterialTheme.typography.labelLarge, scheme.onSurface)
+            SegmentBar(segments, selected, description, tag, bar = 6.dp, enabled = enabled, overlay = {
+                if (at != null) marker(at * size.width - GAP.toPx() / 2, scheme.onSurface, scheme.surfaceContainerLow)
+            }, onSelect = onSelect)
+            // Without limits the numbers of the levels
+            BarTexts(between.ifEmpty { (1..steps).map { (it - 0.5f) / steps to "$it" } }, MaterialTheme.typography.labelSmall, scheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
+            Text(stringResource(R.string.rating_worse), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text(stringResource(R.string.rating_better), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.End)
+        }
+    }
+}
+
+/** Where a value stands on a scale. */
+private fun DrawScope.marker(x: Float, color: Color, surface: Color) {
+    val center = Offset(x, size.height / 2)
+    drawCircle(surface, 10.dp.toPx(), center)
+    drawCircle(color, 8.dp.toPx(), center)
+    drawCircle(surface, 3.dp.toPx(), center)
+}
+
+/**
+ * Short texts above or below a bar, each centred on its share of the width. If they do not fit next to
+ * each other, none is shown: the graphic says the same in its description and in the text below it.
+ */
+@Composable
+private fun BarTexts(texts: List<Pair<Float, String>>, style: TextStyle, color: Color) {
+    val measurer = rememberTextMeasurer()
+    val placed = texts.map { (at, text) -> at to measurer.measure(text, style, maxLines = 1) }
+    val height = with(LocalDensity.current) { (placed.maxOfOrNull { it.second.size.height } ?: measurer.measure("0", style).size.height).toDp() }
+    Canvas(Modifier.fillMaxWidth().height(height)) {
+        val lefts = placed.map { (at, text) -> (at * size.width - text.size.width / 2).coerceAtMost(size.width - text.size.width).coerceAtLeast(0f) }
+        val fits = lefts.indices.drop(1).all { lefts[it] >= lefts[it - 1] + placed[it - 1].second.size.width + 4.dp.toPx() }
+        if (fits) placed.forEachIndexed { i, (_, text) -> drawText(text, color, Offset(lefts[i], 0f)) }
+    }
+}
+
+/** Above a bar: what all of it is, or the part that is [chosen], which may be too narrow for its own text. */
+@Composable
+private fun BarCaption(whole: String, chosen: String?) =
+    Text(chosen ?: whole, style = MaterialTheme.typography.titleSmall)
 
 /** Rounded only at the outer ends of a bar. */
 private fun DrawScope.segment(color: Color, rect: Rect, first: Boolean, last: Boolean) {
@@ -155,8 +232,8 @@ private fun Swatch(color: Color?) {
 
 /** Name on the left, value on the right; with large type the value stands below. One stop for TalkBack. */
 @Composable
-fun ValueRow(label: String, value: String, swatch: Color? = null, showSwatch: Boolean = swatch != null) {
-    LabelValue(Modifier.semantics(mergeDescendants = true) {}, label, value, if (showSwatch) { { Swatch(swatch) } } else null)
+fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, swatch: Color? = null, showSwatch: Boolean = swatch != null) {
+    LabelValue(modifier.semantics(mergeDescendants = true) {}, label, value, if (showSwatch) { { Swatch(swatch) } } else null)
 }
 
 /** Long German words break at a syllable instead of anywhere. */
@@ -166,9 +243,9 @@ internal fun TextStyle.hyphenated() = copy(hyphens = Hyphens.Auto, lineBreak = L
 private const val STACK_FROM = 1.3f
 
 @Composable
-internal fun LabelValue(modifier: Modifier, label: String, value: String, mark: (@Composable () -> Unit)?) {
+internal fun LabelValue(modifier: Modifier, label: String, value: String, mark: (@Composable () -> Unit)?, strong: Boolean = false) {
     val spacing = MaterialTheme.spacing
-    val name = MaterialTheme.typography.bodyMedium.hyphenated()
+    val name = (if (strong) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium).hyphenated()
     val number = MaterialTheme.typography.titleSmall
     val stacked = LocalDensity.current.fontScale > STACK_FROM
     Row(modifier.fillMaxWidth().padding(vertical = if (stacked) spacing.xs else 0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,8 +266,9 @@ internal fun SelectableValue(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    strong: Boolean = false,
     details: @Composable () -> Unit = {},
-    mark: @Composable () -> Unit,
+    mark: (@Composable () -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val background by animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow, tween(Motion.SHORT), label = "row")
@@ -200,7 +278,7 @@ internal fun SelectableValue(
             .heightIn(min = 48.dp).padding(horizontal = MaterialTheme.spacing.sm, vertical = MaterialTheme.spacing.xs),
         verticalArrangement = Arrangement.Center,
     ) {
-        LabelValue(Modifier, label, value, mark)
+        LabelValue(Modifier, label, value, mark, strong)
         details()
     }
 }
@@ -220,6 +298,10 @@ internal fun segmentAt(segments: List<Segment>, x: Float, min: Float): Int? {
 /**
  * A bar whose parts can be tapped, or explored by dragging. The marked part grows and gets a frame,
  * like a region of the body figure; the others keep their colour, because it carries meaning.
+ *
+ * @param labels what to write into each part, the first that fits; a part too narrow for all stays empty
+ * @param also parts that are marked together, for a line that stands for several
+ * @param splitAt first part of the second group, which stands apart; a line above each group spans its parts
  */
 @Composable
 internal fun SegmentBar(
@@ -228,39 +310,72 @@ internal fun SegmentBar(
     description: String,
     tag: String,
     empty: Color? = null,
-    bar: Dp = 24.dp,
+    bar: Dp = 28.dp,
     enabled: Boolean = true,
+    labels: List<List<String>> = emptyList(),
+    also: Set<Int> = emptySet(),
+    splitAt: Int? = null,
     overlay: DrawScope.() -> Unit = {},
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
-    val grown = segments.indices.map { animateFloatAsState(if (it == selected) 1f else 0f, tween(Motion.SHORT), label = "segment") }
+    val groupGap = with(LocalDensity.current) { if (splitAt != null) GROUP_GAP.toPx() else 0f }
+    /** The share of the bar at [x] pixels, without the space between the groups */
+    fun PointerInputScope.shareAt(x: Float): Float {
+        val whole = size.width - groupGap
+        val second = splitAt?.let { segments[it].from * whole + groupGap / 2 }
+        return (if (second != null && x > second) x - groupGap else x) / whole
+    }
+    val line = MaterialTheme.colorScheme.outline
+    val measurer = rememberTextMeasurer()
+    // Set tight, and the shortest text also a little smaller, so narrow parts have their value too
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
+    val smallStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    val texts = labels.map { options ->
+        options.map { measurer.measure(it, labelStyle, maxLines = 1) } + measurer.measure(options.last(), smallStyle, maxLines = 1)
+    }
+    val grown = segments.indices.map { animateFloatAsState(if (it == selected || it in also) 1f else 0f, tween(Motion.SHORT), label = "segment") }
     Canvas(
         // As high as a finger needs; the bar itself is thinner
         Modifier.fillMaxWidth().height(if (enabled) 48.dp else 20.dp).testTag(tag).semantics { contentDescription = description }
             .pointerInput(segments, enabled) {
-                if (enabled) detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
+                if (enabled) detectTapGestures { p -> segmentAt(segments, shareAt(p.x), 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
             }
             // Only sideways, so the page still scrolls from here
             .pointerInput(segments, enabled) {
                 if (enabled) detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    segmentAt(segments, change.position.x / size.width, 0f)?.let { if (it != marked) select(it) }
+                    segmentAt(segments, shareAt(change.position.x), 0f)?.let { if (it != marked) select(it) }
                 }
             },
     ) {
+        val whole = size.width - groupGap
+        fun left(i: Int, share: Float) = share * whole + if (splitAt != null && i >= splitAt) groupGap else 0f
         fun rect(s: Segment, i: Int, grow: Float): Rect {
             val height = bar.toPx() + 8.dp.toPx() * grow
-            val gap = if (i < segments.lastIndex || s.to < 0.999f) GAP.toPx() else 0f
-            return Rect(Offset(s.from * size.width, (size.height - height) / 2), Size((s.to - s.from) * size.width - gap, height))
+            val gap = if (i + 1 == splitAt || s.to >= 0.999f) 0f else GAP.toPx()
+            return Rect(Offset(left(i, s.from), (size.height - height) / 2), Size((s.to - s.from) * whole - gap, height))
         }
-        if (empty != null) segment(empty, rect(Segment(0f, 1f, empty), segments.size, 0f), first = true, last = true)
-        segments.forEachIndexed { i, s -> segment(s.color, rect(s, i, grown[i].value), i == 0, i == segments.lastIndex && empty == null) }
+        // What is missing at the end
+        if (empty != null) segment(empty, rect(Segment(segments.last().to, 1f, empty), segments.size, 0f), first = false, last = true)
+        segments.forEachIndexed { i, s ->
+            segment(s.color, rect(s, i, grown[i].value), i == 0 || i == splitAt, i + 1 == splitAt || i == segments.lastIndex && empty == null)
+        }
+        if (splitAt != null) listOf(0 to splitAt - 1, splitAt to segments.lastIndex).forEach { (first, last) ->
+            val y = (size.height - bar.toPx()) / 2 - 8.dp.toPx()
+            drawLine(line, Offset(left(first, segments[first].from), y), Offset(left(last, segments[last].to), y), 2.dp.toPx())
+        }
         segments.forEachIndexed { i, s ->
             val grow = grown[i].value
             if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
+        }
+        texts.forEachIndexed { i, options ->
+            val part = rect(segments[i], i, 0f)
+            options.firstOrNull { it.size.width <= part.width - 3.dp.toPx() && it.size.height <= part.height }?.let {
+                drawText(it, onDataColor(segments[i].color), Offset(part.center.x - it.size.width / 2, part.center.y - it.size.height / 2))
+            }
         }
         overlay()
     }
@@ -278,25 +393,34 @@ private fun TissueKind.label() = when (this) {
 
 /** Shares of [CompositionBar] in percent, null if they are more than a whole and a bar would lie. */
 internal fun compositionShares(composition: Map<TissueKind, Double>): List<Pair<TissueKind, Double>>? =
-    TissueKind.entries.mapNotNull { k -> composition[k]?.let { k to it } }.takeIf { shares -> shares.sumOf { it.second } in 0.1..101.0 }
+    TissueKind.entries.mapNotNull { k -> composition[k]?.takeIf { it > 0 }?.let { k to it } }.takeIf { shares -> shares.sumOf { it.second } in 0.1..101.0 }
 
 /**
- * What the body is made of. A share that is missing leaves a gap at the end instead of a full bar.
+ * What the body is made of, in two groups: without fat and fat. A share that is missing leaves a gap
+ * at the end instead of a full bar.
  *
  * @param weightKg weight at the measurement, to say what a share is in kilograms
+ * @param fatPercent all fat as the service says it; without it the sum of the parts
  */
 @Composable
-fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = null) {
-    val spacing = MaterialTheme.spacing
+fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = null, fatPercent: Double? = null) {
     val scheme = MaterialTheme.colorScheme
     val shares = compositionShares(composition)
     val total = shares?.sumOf { it.second } ?: 0.0
     val incomplete = composition.size < TissueKind.entries.size || total < 99
+    // Either one part or a whole group: true is fat
     var selected by rememberSaveable { mutableStateOf<TissueKind?>(null) }
-    val texts = TissueKind.entries.associateWith { k ->
-        composition[k]?.let { "${Fmt.num1(it)} %" } ?: stringResource(R.string.body_not_measured)
+    var group by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val missing = stringResource(R.string.body_not_measured)
+    fun text(percent: Double?) = percent?.let { "${Fmt.num1(it)} %" } ?: missing
+    val groups = listOf(false, true).associateWith { fat ->
+        val parts = TissueKind.entries.filter { it.isFat == fat }
+        fatPercent?.let { if (fat) it else 100 - it } ?: parts.mapNotNull(composition::get).takeIf { it.size == parts.size }?.sum()
     }
-    val description = TissueKind.entries.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString(", ")
+    val description = groups.keys.map { fat ->
+        (listOf("${stringResource(groupLabel(fat))} ${text(groups[fat])}") +
+            TissueKind.entries.filter { it.isFat == fat }.map { "${stringResource(it.label())} ${text(composition[it])}" }).joinToString(", ")
+    }.joinToString("; ")
     if (shares != null) {
         val whole = maxOf(100.0, total)
         val ends = shares.runningFold(0.0) { sum, (_, share) -> sum + share }
@@ -304,42 +428,98 @@ fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = nul
             val last = i == shares.lastIndex && !incomplete
             Segment((ends[i] / whole).toFloat(), if (last) 1f else (ends[i + 1] / whole).toFloat(), tissueColor(kind))
         }
-        SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
-            empty = scheme.surfaceContainerHighest.takeIf { incomplete }) { selected = it?.let { i -> shares[i].first } }
+        val splitAt = shares.indexOfFirst { it.first.isFat }.takeIf { it > 0 }
+        BarCaption(stringResource(R.string.whole_weight) + weightKg?.let { " (${Fmt.num1(it)} kg)" }.orEmpty(),
+            selected?.let { "${stringResource(it.label())} ${text(composition[it])}" } ?: group?.let { "${stringResource(groupLabel(it))} ${text(groups[it])}" })
+        Column {
+            // Larger type has no room for both; the list below has the groups too. The bar says the same to TalkBack.
+            if (splitAt != null && LocalDensity.current.fontScale <= STACK_FROM) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, Arrangement.SpaceBetween) {
+                groups.keys.forEach { Text(stringResource(groupLabel(it)), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
+            }
+            SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
+                empty = scheme.surfaceContainerHighest.takeIf { incomplete },
+                labels = shares.map { (kind, share) -> listOf("${stringResource(kind.label())} ${text(share)}", text(share)) },
+                also = shares.indices.filter { shares[it].first.isFat == group }.toSet(), splitAt = splitAt) { selected = it?.let { i -> shares[i].first }; group = null }
+        }
         if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
+    val inKg: @Composable (Boolean, Double?) -> Unit = { open, percent ->
+        AnimatedVisibility(open && percent != null && weightKg != null) {
+            if (percent != null && weightKg != null) RowDetail(stringResource(R.string.share_in_kg, Fmt.num1(weightKg * percent / 100), Fmt.num1(weightKg)))
+        }
+    }
     Column(Modifier.selectableGroup()) {
-        TissueKind.entries.forEach { kind ->
-            val share = composition[kind]
-            SelectableValue(stringResource(kind.label()), checkNotNull(texts[kind]), kind == selected, { selected = if (selected == kind) null else kind },
-                enabled = share != null && shares != null,
-                details = {
-                    AnimatedVisibility(kind == selected && share != null && weightKg != null) {
-                        if (share != null && weightKg != null) Text(
-                            stringResource(R.string.share_in_kg, Fmt.num1(weightKg * share / 100), Fmt.num1(weightKg)),
-                            Modifier.padding(start = 20.dp, top = spacing.xs), style = MaterialTheme.typography.bodySmall)
-                    }
-                }) { Swatch(share?.let { tissueColor(kind) }) }
+        groups.forEach { (fat, percent) ->
+            SelectableValue(stringResource(groupLabel(fat)), text(percent), group == fat, { group = if (group == fat) null else fat; selected = null },
+                enabled = percent != null && shares != null, strong = true, details = { inKg(group == fat, percent) }, mark = null)
+            TissueKind.entries.filter { it.isFat == fat }.forEach { kind ->
+                val share = composition[kind]
+                SelectableValue(stringResource(kind.label()), text(share), kind == selected, { selected = if (selected == kind) null else kind; group = null },
+                    enabled = share != null && shares != null, details = { inKg(kind == selected, share) }) { Swatch(share?.let { tissueColor(kind) }) }
+            }
         }
     }
 }
 
-/** Two parts of one whole. A tap on the bar marks the line and the other way round. */
+@StringRes
+private fun groupLabel(fat: Boolean) = if (fat) R.string.fat_mass else R.string.fat_free_mass
+
+/** Below a [SelectableValue], in line with its label. */
+@Composable
+private fun RowDetail(text: String) =
+    Text(text, Modifier.padding(start = 20.dp, top = MaterialTheme.spacing.xs), style = MaterialTheme.typography.bodySmall)
+
+/** The kinds of fat in kilograms. Without all three there is no bar, because its parts would look larger than they are. */
+@Composable
+fun FatBar(parts: Map<TissueKind, Double>) {
+    var selected by rememberSaveable { mutableStateOf<TissueKind?>(null) }
+    val missing = stringResource(R.string.body_not_measured)
+    val total = parts.values.sum()
+    val complete = TissueKind.FAT.all { it in parts } && total > 0
+    val texts = TissueKind.FAT.associateWith { kind -> parts[kind]?.let { "${Fmt.num1(it)} kg" } ?: missing }
+    if (complete) {
+        val shown = TissueKind.FAT.filter { parts.getValue(it) > 0 }
+        val ends = shown.runningFold(0.0) { sum, kind -> sum + parts.getValue(kind) }
+        val segments = shown.mapIndexed { i, kind -> Segment((ends[i] / total).toFloat(), if (i == shown.lastIndex) 1f else (ends[i + 1] / total).toFloat(), tissueColor(kind)) }
+        BarCaption("${stringResource(R.string.whole_fat)} (${Fmt.num1(total)} kg)", selected?.let { "${stringResource(it.label())} ${texts[it]}" })
+        SegmentBar(segments, shown.indexOf(selected).takeIf { it >= 0 }, TissueKind.FAT.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString(", "), "fat",
+            labels = shown.map { listOf("${stringResource(it.label())} ${texts[it]}", checkNotNull(texts[it])) }) {
+            selected = it?.let(shown::get)
+        }
+    }
+    Column(Modifier.selectableGroup()) {
+        TissueKind.FAT.forEach { kind ->
+            val kg = parts[kind]
+            SelectableValue(stringResource(kind.label()), checkNotNull(texts[kind]), kind == selected, { selected = if (selected == kind) null else kind },
+                enabled = kg != null && complete,
+                details = {
+                    AnimatedVisibility(kind == selected && kg != null) {
+                        if (kg != null) RowDetail(stringResource(R.string.fat_share, "${Fmt.num1(kg / total * 100)} %"))
+                    }
+                }) { Swatch(kg?.let { tissueColor(kind) }) }
+        }
+    }
+}
+
+/** Two parts of one [whole] in kilograms. A tap on the bar marks the line and the other way round. */
 @Composable
 fun SplitBar(
+    whole: String,
     left: Pair<String, Double>,
     right: Pair<String, Double>,
     selected: Int?,
     onSelect: (Int?) -> Unit,
-    text: (Double, share: Double) -> String,
 ) {
+    fun text(kg: Double, share: Double) = "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %"
     val part = (left.second / (left.second + right.second)).toFloat()
     val share = Math.round(left.second / (left.second + right.second) * 1000) / 10.0
     val rows = listOf(left.first to text(left.second, share), right.first to text(right.second, 100 - share))
     val colors = pairColors().toList()
     Column {
+        BarCaption("$whole (${Fmt.num1(left.second + right.second)} kg)", selected?.let { "${rows[it].first} ${rows[it].second}" })
         SegmentBar(listOf(Segment(0f, part, colors[0]), Segment(part, 1f, colors[1])), selected,
-            rows.joinToString(", ") { "${it.first} ${it.second}" }, "split", onSelect = onSelect)
+            rows.joinToString(", ") { "${it.first} ${it.second}" }, "split",
+            labels = listOf(left, right).map { (label, kg) -> listOf("$label ${Fmt.num1(kg)} kg", "${Fmt.num1(kg)} kg") }, onSelect = onSelect)
         Column(Modifier.selectableGroup()) {
             rows.forEachIndexed { i, (label, value) ->
                 SelectableValue(label, value, i == selected, { onSelect(if (i == selected) null else i) }) { Swatch(colors[i]) }
@@ -348,22 +528,23 @@ fun SplitBar(
     }
 }
 
-/** A value in front of the range that counts as normal. */
+/** A value in front of the range that counts as normal, with its limits. */
 @Composable
-fun RangeBar(value: Double, normal: ValueRange, description: String) {
+fun RangeBar(value: Double, normal: ValueRange, text: String, description: String) {
     val scheme = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = description }) {
-        val end = maxOf(normal.max, value) * 1.15
-        fun x(v: Double) = (v / end).toFloat() * size.width
-        val bar = 8.dp.toPx()
-        val top = (size.height - bar) / 2
-        val corner = CornerRadius(4.dp.toPx())
-        drawRoundRect(scheme.surfaceContainerHighest, Offset(0f, top), Size(size.width, bar), corner)
-        drawRoundRect(scheme.primary.copy(alpha = 0.45f), Offset(x(normal.min), top), Size(x(normal.max) - x(normal.min), bar), corner)
-        val center = Offset(x(value).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx()), size.height / 2)
-        drawCircle(scheme.surfaceContainerLow, 10.dp.toPx(), center)
-        drawCircle(scheme.onSurface, 8.dp.toPx(), center)
-        drawCircle(scheme.surfaceContainerLow, 3.dp.toPx(), center)
+    val end = maxOf(normal.max, value) * 1.15
+    fun x(v: Double) = (v / end).toFloat()
+    Column {
+        BarTexts(listOf(x(value) to text), MaterialTheme.typography.labelLarge, scheme.onSurface)
+        Canvas(Modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = description }) {
+            val bar = 6.dp.toPx()
+            val top = (size.height - bar) / 2
+            val corner = CornerRadius(4.dp.toPx())
+            drawRoundRect(scheme.surfaceContainerHighest, Offset(0f, top), Size(size.width, bar), corner)
+            drawRoundRect(scheme.primary.copy(alpha = 0.45f), Offset(x(normal.min) * size.width, top), Size((x(normal.max) - x(normal.min)) * size.width, bar), corner)
+            marker((x(value) * size.width).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx()), scheme.onSurface, scheme.surfaceContainerLow)
+        }
+        BarTexts(listOf(normal.min, normal.max).map { x(it) to Fmt.num1(it) }, MaterialTheme.typography.labelSmall, scheme.onSurfaceVariant)
     }
 }
 
@@ -391,7 +572,9 @@ fun ZoneBand(zones: TrainingZones, serviceName: String) {
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val span = limits.last() - limits.first()
     fun x(v: Double) = ((v - limits.first()) / span).toFloat()
-    SegmentBar(colors.mapIndexed { i, color -> Segment(x(limits[i]), x(limits[i + 1]), color) }, selected, description, "zones") { selected = it }
+    BarCaption(stringResource(R.string.whole_zones), selected?.let { "${rows[it].second} ${rows[it].third}" })
+    SegmentBar(colors.mapIndexed { i, color -> Segment(x(limits[i]), x(limits[i + 1]), color) }, selected, description, "zones",
+        labels = kinds.indices.map { listOf(stringResource(R.string.range_between, bpm(limits[it]), bpm(limits[it + 1]))) }) { selected = it }
     Column(Modifier.selectableGroup()) {
         rows.forEachIndexed { i, (kind, label, range) ->
             SelectableValue(label, range, i == selected, { selected = if (selected == i) null else i }, details = {

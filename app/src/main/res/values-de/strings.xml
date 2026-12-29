@@ -440,15 +440,21 @@
     <!-- Body measurements: rating -->
     <string name="rating_step">Stufe\u00a0%1$d\u00a0von\u00a0%2$d</string>
     <string name="rating_step_by">%1$s, Bewertung von %2$s (höher ist günstiger)</string>
-    <string name="rating_step_by_tap">Bewertung von %1$s (höher ist günstiger). Tippe auf den Balken, um die Werte der anderen Stufen zu sehen.</string>
+    <string name="rating_step_by_tap">Bewertung von %1$s. Stufen sind antippbar.</string>
     <string name="range_own">%1$s (dein Wert)</string>
     <string name="range_between">%1$s bis %2$s</string>
     <string name="range_above">über %1$s</string>
     <string name="range_below">unter %1$s</string>
     <string name="what_it_means">Was bedeutet das? %1$s</string>
     <string name="visceral_fat_text">Fett tief im Bauch, rund um Organe wie Leber und Darm, von außen nicht zu sehen. Etwas davon ist normal. Viel davon erhöht das Risiko für Bluthochdruck, Herzkrankheiten und Typ-2-Diabetes. Es spricht gut auf Bewegung und Ernährung an. Der Wert ist eine Schätzung von %1$s und kein medizinischer Befund: Die Entwicklung sagt mehr als eine einzelne Zahl.</string>
-    <string name="cell_fitness_text">Ein Winkel in Grad, gemessen mit schwachem Strom durch den Körper. Wie %1$s ihn berechnet, ist nicht bekannt; wahrscheinlich ist es der sogenannte Phasenwinkel. Er spiegelt wider, wie viele Zellen der Körper hat, wie intakt ihre Hüllen sind und wie sich das Wasser innerhalb und außerhalb verteilt. Ein höherer Wert geht meist mit mehr Muskeln und gut versorgten Zellen einher. Er sinkt mit dem Alter und unterscheidet sich zwischen Frauen und Männern, vergleiche ihn deshalb mit deinen eigenen früheren Werten. Er ist kein medizinischer Befund.</string>
+    <string name="cell_fitness_text">Ein Winkel in Grad, gemessen mit schwachem Strom durch den Körper. %1$s nennt ihn Phasenwinkel. Er spiegelt wider, wie viele Zellen der Körper hat, wie intakt ihre Hüllen sind und wie sich das Wasser innerhalb und außerhalb verteilt. Ein höherer Wert geht meist mit mehr Muskeln und gut versorgten Zellen einher. Er sinkt mit dem Alter und unterscheidet sich zwischen Frauen und Männern, vergleiche ihn deshalb mit deinen eigenen früheren Werten. Er ist kein medizinischer Befund.</string>
     <string name="rating_by">Bewertung von %1$s. Eine höhere Stufe gilt dort als günstiger.</string>
+    <string name="rating_worse">ungünstiger</string>
+    <string name="rating_better">günstiger</string>
+    <string name="whole_weight">Anteil am Körpergewicht</string>
+    <string name="whole_fat">Anteil an der Fettmasse</string>
+    <string name="whole_water">Anteil am Körperwasser</string>
+    <string name="whole_zones">Herzfrequenz in S/min</string>
     <string name="rating_level">Stufe %1$d</string>
     <string name="percentage_points">Prozentpunkte</string>
 
@@ -467,13 +473,16 @@
     <string name="figure_description">Muskelmasse nach Bereich, von vorn gesehen: %1$s</string>
     <string name="part_share">%1$s der Muskelmasse</string>
     <string name="part_change">%1$s seit %2$s</string>
-    <string name="compare_arms">Arme</string>
-    <string name="compare_legs">Beine</string>
+    <string name="compare_arms">Muskelmasse der Arme: rechts und links</string>
+    <string name="compare_legs">Muskelmasse der Beine: rechts und links</string>
 
     <!-- Body measurements: composition, water -->
     <string name="composition_title">Zusammensetzung</string>
-    <string name="composition_text">Anteile am Körpergewicht. Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln. Tippe auf den Balken oder eine Zeile, um zu sehen, was zusammengehört.</string>
+    <string name="composition_text">Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln. Tippe auf den Balken oder eine Zeile, um zu sehen, was zusammengehört.</string>
     <string name="composition_incomplete">Einige Anteile fehlen, deshalb hat der Balken eine Lücke.</string>
+    <string name="fat_free_mass">Fettfreie Masse</string>
+    <string name="fat_mass">Fettmasse</string>
+    <string name="fat_share">%1$s der Fettmasse</string>
     <string name="tissue_water">Wasser</string>
     <string name="tissue_muscle_protein">Muskelprotein</string>
     <string name="tissue_passive">Passives Körpergewebe</string>
@@ -487,7 +496,15 @@
 
     <!-- Body measurements: heart -->
     <string name="heart_title">Herz</string>
-    <string name="hrv_normal">Normalbereich laut %1$s: %2$s bis %3$s ms</string>
+    <string name="section_body">Körper</string>
+    <string name="section_metabolism">Stoffwechsel</string>
+    <string name="section_heart">Herz</string>
+    <string name="body_bmi">BMI</string>
+    <string name="muscles_total">Muskelmasse gesamt</string>
+    <string name="unit_bpm">S/min</string>
+    <string name="water_balance_text">Anteil des Körperwassers außerhalb der Zellen</string>
+    <string name="hrv_own_normal">Dein eigener Normalbereich laut %1$s: %2$s bis %3$s ms</string>
+    <string name="hrv_normal">Allgemeiner Normalbereich laut %1$s: %2$s bis %3$s ms</string>
 
     <!-- Body measurements: history -->
     <string name="history_title">Verlauf</string>
