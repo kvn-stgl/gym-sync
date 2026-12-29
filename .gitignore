@@ -21,10 +21,9 @@ local.properties
 *.dex
 output-metadata.json
 
-# Signing: never commit keystores or passwords. The exception only signs debug builds.
+# Signing: never commit keystores or passwords
 *.jks
 *.keystore
-!/app/debug.keystore
 keystore.properties
 signing.properties
 
