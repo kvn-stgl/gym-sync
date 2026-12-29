@@ -26,14 +26,6 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # Gradle creates this key when it is missing. Kept, so that a newer test APK of the same pull
-      # request installs over the one before. It is only a debug key, never the release key.
-      - name: Keep the debug key
-        uses: actions/cache@v6
-        with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
-
       - name: Lint, unit tests, screenshots, debug APK
         run: ./gradlew --continue lintDebug verifyRoborazziDebug assembleDebug
 
@@ -99,4 +91,4 @@ jobs:
 
           **[Download the APK]($APK_URL)** for $COMMIT, built $(date -u '+%Y-%m-%d %H:%M') UTC
 
-          Needs a GitHub login and expires after 14 days. It installs as **Gym Sync (debug)** next to the released app, with its own login and data. If both sync, everything is in Health Connect twice. It cannot be installed over a debug build from another computer, because the signing key differs."
+          Needs a GitHub login and expires after 14 days. It installs as **Gym Sync (debug)** next to the released app, with its own login and data. If both sync, everything is in Health Connect twice."

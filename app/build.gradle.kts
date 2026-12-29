@@ -27,6 +27,14 @@ android {
     // Without them the release APK is unsigned.
     val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {
+        // In the repo on purpose, with the usual public password, so test builds from any computer and
+        // from CI update each other. It protects nothing and must never sign a release.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)

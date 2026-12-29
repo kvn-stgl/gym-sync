@@ -90,7 +90,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 - Answers of vicoach hold health and profile data: never log them, not even redacted.
 - Tests must not contact the real server. Use the Ktor `MockEngine` fakes.
 - Do not run requests against a live server of a service from an agent session unless the user asks; keep them few and read-only.
-- Never log, print or commit tokens, passwords or API keys. `Redact` in `data/DebugLog.kt` must keep covering anything new that could carry them, with a test.
+- Never log, print or commit tokens, passwords or API keys. The one key in the repo is `app/debug.keystore`, which only signs debug builds. `Redact` in `data/DebugLog.kt` must keep covering anything new that could carry them, with a test.
 - Only `android/` is in git. Reverse-engineering notes, captured responses and personal data stay outside the repo.
 
 ## Commits
