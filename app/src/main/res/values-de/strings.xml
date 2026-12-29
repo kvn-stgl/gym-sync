@@ -445,7 +445,9 @@
 
     <!-- Body measurements: body picture -->
     <string name="muscles_title">Muskeln nach Bereich</string>
-    <string name="muscles_hint">Von vorn gesehen. Tippe auf einen Bereich für Details.</string>
+    <string name="muscles_hint">Von vorn gesehen.</string>
+    <string name="region_hint">Tippe auf einen Bereich, seine Zahl oder eine Zeile der Liste für Details.</string>
+    <string name="share_in_kg">%1$s kg von %2$s kg Körpergewicht</string>
     <string name="part_left_arm">Linker Arm</string>
     <string name="part_right_arm">Rechter Arm</string>
     <string name="part_trunk">Rumpf</string>
@@ -461,7 +463,7 @@
 
     <!-- Body measurements: composition, water -->
     <string name="composition_title">Zusammensetzung</string>
-    <string name="composition_text">Anteile am Körpergewicht. Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln.</string>
+    <string name="composition_text">Anteile am Körpergewicht. Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln. Tippe auf den Balken oder eine Zeile, um zu sehen, was zusammengehört.</string>
     <string name="composition_incomplete">Einige Anteile fehlen, deshalb hat der Balken eine Lücke.</string>
     <string name="tissue_water">Wasser</string>
     <string name="tissue_muscle_protein">Muskelprotein</string>

@@ -1,11 +1,15 @@
 package gdn.stieglitz.gymsync.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -18,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,8 +64,11 @@ fun BodyFigure(
     val fills by rememberUpdatedState(colors)
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
+    val reveal = rememberReveal(Unit)
+    val frame = remember { Animatable(0f) }
+    LaunchedEffect(selected) { frame.snapTo(0f); frame.animateTo(1f, tween(Motion.SHORT)) }
     Spacer(
-        modifier.aspectRatio(FIGURE_RATIO).semantics { contentDescription = description }
+        modifier.aspectRatio(FIGURE_RATIO).revealWhenSeen(reveal).semantics { contentDescription = description }
             .pointerInput(Unit) {
                 detectTapGestures { p ->
                     val scale = size.width / FIGURE_WIDTH
@@ -90,12 +98,12 @@ fun BodyFigure(
                         if (fill == null) {
                             drawPath(path, scheme.outline, style = dashes)
                         } else {
-                            drawPath(path, fill)
+                            drawPath(path, lerp(scheme.surfaceContainerHighest, fill, reveal.value))
                             // Gives a faint fill an edge, and is not visible around a strong one
                             if (part != marked) drawPath(path, fill.copy(alpha = maxOf(EDGE_ALPHA, fill.alpha)), style = line)
                         }
                     }
-                    marked?.let { drawPath(frames.getValue(it), scheme.onSurface, style = thick) }
+                    marked?.let { drawPath(frames.getValue(it), scheme.onSurface, alpha = frame.value, style = thick) }
                 }
             },
     )

@@ -450,7 +450,9 @@
 
     <!-- Body measurements: body picture -->
     <string name="muscles_title">Muscles by region</string>
-    <string name="muscles_hint">Seen from the front. Tap a region for details.</string>
+    <string name="muscles_hint">Seen from the front.</string>
+    <string name="region_hint">Tap a region, its number or a line in the list for details.</string>
+    <string name="share_in_kg">%1$s kg of %2$s kg body weight</string>
     <string name="part_left_arm">Left arm</string>
     <string name="part_right_arm">Right arm</string>
     <string name="part_trunk">Trunk</string>
@@ -466,7 +468,7 @@
 
     <!-- Body measurements: composition, water -->
     <string name="composition_title">Composition</string>
-    <string name="composition_text">Shares of the body weight. Water is all the water of the body, not only that in the muscles.</string>
+    <string name="composition_text">Shares of the body weight. Water is all the water of the body, not only that in the muscles. Tap the bar or a line to see what belongs together.</string>
     <string name="composition_incomplete">Some shares are missing, so the bar has a gap.</string>
     <string name="tissue_water">Water</string>
     <string name="tissue_muscle_protein">Muscle protein</string>

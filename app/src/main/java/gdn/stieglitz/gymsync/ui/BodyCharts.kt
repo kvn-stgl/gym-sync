@@ -1,7 +1,11 @@
 package gdn.stieglitz.gymsync.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -15,9 +19,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -29,11 +35,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -47,16 +55,18 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
@@ -81,12 +91,21 @@ import kotlin.math.abs
 
 private val GAP = 2.dp
 
-/** 0 to 1 once per [key]; at once with system animations off. */
+/** 0 to 1 once per [key], starting when [revealWhenSeen] says so; at once with system animations off. */
 @Composable
-private fun rememberReveal(key: Any?): Animatable<Float, *> {
-    val reveal = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { reveal.animateTo(1f, Motion.reveal()) }
-    return reveal
+internal fun rememberReveal(key: Any?): Reveal = remember(key) { Reveal() }.also { reveal ->
+    LaunchedEffect(reveal, reveal.seen) { if (reveal.seen) reveal.progress.animateTo(1f, Motion.reveal()) }
+}
+
+internal class Reveal {
+    var seen by mutableStateOf(false)
+    val progress = Animatable(0f)
+    val value get() = progress.value
+}
+
+/** The page is laid out as a whole, so without this a graphic further down would be done before anybody scrolls to it. */
+internal fun Modifier.revealWhenSeen(reveal: Reveal) = onGloballyPositioned {
+    if (!reveal.seen && it.boundsInWindow().height >= it.size.height / 2f) reveal.seen = true
 }
 
 @Composable
@@ -98,8 +117,9 @@ fun RatingScale(rating: Rating, serviceName: String, modifier: Modifier = Modifi
     val scheme = MaterialTheme.colorScheme
     val text = ratingText(rating)
     val colors = (1..rating.steps).map { levelColor(it, rating.steps) }
+    val reveal = rememberReveal(rating)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        Canvas(Modifier.fillMaxWidth().height(20.dp).testTag("scale").semantics { contentDescription = text }) {
+        Canvas(Modifier.fillMaxWidth().height(20.dp).testTag("scale").revealWhenSeen(reveal).semantics { contentDescription = text }) {
             val gap = GAP.toPx()
             val step = (size.width - gap * (rating.steps - 1)) / rating.steps
             val bar = 8.dp.toPx()
@@ -107,7 +127,7 @@ fun RatingScale(rating: Rating, serviceName: String, modifier: Modifier = Modifi
             colors.forEachIndexed { i, color ->
                 segment(color, Rect(Offset(i * (step + gap), top), Size(step, bar)), i == 0, i == colors.lastIndex)
             }
-            val center = Offset((rating.position - 1) * (step + gap) + step / 2, size.height / 2)
+            val center = Offset((rating.position - 1) * reveal.value * (step + gap) + step / 2, size.height / 2)
             drawCircle(scheme.surfaceContainerLow, 10.dp.toPx(), center)
             drawCircle(scheme.onSurface, 8.dp.toPx(), center)
             drawCircle(scheme.surfaceContainerLow, 3.dp.toPx(), center)
@@ -158,6 +178,96 @@ internal fun LabelValue(modifier: Modifier, label: String, value: String, mark: 
     }
 }
 
+/** A line that belongs to a part of a graphic: a tap marks both. [details] open below it. */
+@Composable
+internal fun SelectableValue(
+    label: String,
+    value: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    details: @Composable () -> Unit = {},
+    mark: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val background by animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow, tween(Motion.SHORT), label = "row")
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).drawBehind { drawRect(background) }
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = MaterialTheme.spacing.sm, vertical = MaterialTheme.spacing.xs),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        LabelValue(Modifier, label, value, mark)
+        details()
+    }
+}
+
+/** Part of a bar, from and to as a share of its width. */
+internal data class Segment(val from: Float, val to: Float, val color: Color)
+
+/** The segment at [x], a share of the width. One narrower than [min] is easier to hit than it looks, at the cost of a wide neighbour. */
+internal fun segmentAt(segments: List<Segment>, x: Float, min: Float): Int? {
+    fun Segment.thin() = to - from < min
+    val hit = segments.indexOfFirst { x >= it.from && x < it.to }
+    if (hit >= 0 && segments[hit].thin()) return hit
+    return segments.indices.filter { segments[it].thin() && abs(x - (segments[it].from + segments[it].to) / 2) <= min / 2 }
+        .minByOrNull { abs(x - (segments[it].from + segments[it].to) / 2) } ?: hit.takeIf { it >= 0 }
+}
+
+/**
+ * A bar whose parts can be tapped, or explored by dragging. The marked part grows and gets a frame,
+ * like a region of the body figure; the others keep their colour, because it carries meaning.
+ *
+ * @param revealFrom where the bar starts to grow, as a share of its width
+ */
+@Composable
+internal fun SegmentBar(
+    segments: List<Segment>,
+    selected: Int?,
+    description: String,
+    tag: String,
+    revealKey: Any?,
+    empty: Color? = null,
+    revealFrom: Float = 0f,
+    onSelect: (Int?) -> Unit,
+) {
+    val frame = MaterialTheme.colorScheme.onSurface
+    val reveal = rememberReveal(revealKey)
+    val marked by rememberUpdatedState(selected)
+    val select by rememberUpdatedState(onSelect)
+    val grown = segments.indices.map { animateFloatAsState(if (it == selected) 1f else 0f, tween(Motion.SHORT), label = "segment") }
+    Canvas(
+        // As high as a finger needs; the bar itself is thinner
+        Modifier.fillMaxWidth().height(48.dp).testTag(tag).revealWhenSeen(reveal).semantics { contentDescription = description }
+            .pointerInput(segments) {
+                detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
+            }
+            // Only sideways, so the page still scrolls from here
+            .pointerInput(segments) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    segmentAt(segments, change.position.x / size.width, 0f)?.let { if (it != marked) select(it) }
+                }
+            },
+    ) {
+        val r = reveal.value
+        fun rect(s: Segment, i: Int, grow: Float): Rect {
+            val height = 24.dp.toPx() + 8.dp.toPx() * grow
+            val gap = if (i < segments.lastIndex || s.to < 0.999f) GAP.toPx() else 0f
+            return Rect(Offset(s.from * size.width, (size.height - height) / 2), Size((s.to - s.from) * size.width - gap, height))
+        }
+        // The frame of a part at the edge may stand out a little, so the clip only holds while the bar grows
+        clipRect(left = if (r < 1) size.width * revealFrom * (1 - r) else -GAP.toPx(), right = if (r < 1) size.width * (revealFrom + (1 - revealFrom) * r) else size.width + GAP.toPx()) {
+            if (empty != null) segment(empty, rect(Segment(0f, 1f, empty), segments.size, 0f), first = true, last = true)
+            segments.forEachIndexed { i, s -> segment(s.color, rect(s, i, grown[i].value), i == 0, i == segments.lastIndex && empty == null) }
+            segments.forEachIndexed { i, s ->
+                val grow = grown[i].value
+                if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
+            }
+        }
+    }
+}
+
 @StringRes
 private fun TissueKind.label() = when (this) {
     TissueKind.WATER -> R.string.tissue_water
@@ -172,63 +282,71 @@ private fun TissueKind.label() = when (this) {
 internal fun compositionShares(composition: Map<TissueKind, Double>): List<Pair<TissueKind, Double>>? =
     TissueKind.entries.mapNotNull { k -> composition[k]?.let { k to it } }.takeIf { shares -> shares.sumOf { it.second } in 0.1..101.0 }
 
-/** What the body is made of. A share that is missing leaves a gap at the end instead of a full bar. */
+/**
+ * What the body is made of. A share that is missing leaves a gap at the end instead of a full bar.
+ *
+ * @param weightKg weight at the measurement, to say what a share is in kilograms
+ */
 @Composable
-fun CompositionBar(composition: Map<TissueKind, Double>) {
+fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = null) {
     val spacing = MaterialTheme.spacing
     val scheme = MaterialTheme.colorScheme
     val shares = compositionShares(composition)
     val total = shares?.sumOf { it.second } ?: 0.0
     val incomplete = composition.size < TissueKind.entries.size || total < 99
+    var selected by rememberSaveable { mutableStateOf<TissueKind?>(null) }
     val texts = TissueKind.entries.associateWith { k ->
         composition[k]?.let { "${Fmt.num1(it)} %" } ?: stringResource(R.string.body_not_measured)
     }
     val description = TissueKind.entries.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString(", ")
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        if (shares != null) {
-            val colors = shares.map { tissueColor(it.first) }
-            val reveal = rememberReveal(composition)
-            Canvas(Modifier.fillMaxWidth().height(24.dp).testTag("composition").semantics { contentDescription = description }) {
-                val whole = maxOf(100.0, total)
-                if (incomplete) segment(scheme.surfaceContainerHighest, Rect(Offset.Zero, size), first = true, last = true)
-                clipRect(right = size.width * reveal.value) {
-                    var x = 0f
-                    shares.forEachIndexed { i, (_, share) ->
-                        val width = (share / whole).toFloat() * size.width
-                        val last = i == shares.lastIndex && !incomplete
-                        segment(colors[i], Rect(Offset(x, 0f), Size(if (last) width else width - GAP.toPx(), size.height)), i == 0, last)
-                        x += width
-                    }
-                }
-            }
-            if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    if (shares != null) {
+        val whole = maxOf(100.0, total)
+        val ends = shares.runningFold(0.0) { sum, (_, share) -> sum + share }
+        val segments = shares.mapIndexed { i, (kind, _) ->
+            val last = i == shares.lastIndex && !incomplete
+            Segment((ends[i] / whole).toFloat(), if (last) 1f else (ends[i + 1] / whole).toFloat(), tissueColor(kind))
         }
-        TissueKind.entries.forEach { ValueRow(stringResource(it.label()), checkNotNull(texts[it]), composition[it]?.let { _ -> tissueColor(it) }, showSwatch = true) }
+        SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition", composition,
+            empty = scheme.surfaceContainerHighest.takeIf { incomplete }) { selected = it?.let { i -> shares[i].first } }
+        if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    }
+    Column(Modifier.selectableGroup()) {
+        TissueKind.entries.forEach { kind ->
+            val share = composition[kind]
+            SelectableValue(stringResource(kind.label()), checkNotNull(texts[kind]), kind == selected, { selected = if (selected == kind) null else kind },
+                enabled = share != null && shares != null,
+                details = {
+                    AnimatedVisibility(kind == selected && share != null && weightKg != null) {
+                        if (share != null && weightKg != null) Text(
+                            stringResource(R.string.share_in_kg, Fmt.num1(weightKg * share / 100), Fmt.num1(weightKg)),
+                            Modifier.padding(start = 20.dp, top = spacing.xs), style = MaterialTheme.typography.bodySmall)
+                    }
+                }) { Swatch(share?.let { tissueColor(kind) }) }
+        }
     }
 }
 
-/** Two parts of a whole, both named and with their value. */
+/** Two parts of one whole. A tap on the bar marks the line and the other way round. */
 @Composable
-fun SplitBar(left: Pair<String, Double>, right: Pair<String, Double>, text: (Double, share: Double) -> String) {
-    val total = left.second + right.second
-    val share = Math.round(left.second / total * 1000) / 10.0
-    val leftText = text(left.second, share)
-    val rightText = text(right.second, 100 - share)
-    val description = "${left.first} $leftText, ${right.first} $rightText"
-    val colors = pairColors()
-    val reveal = rememberReveal(left to right)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        Canvas(Modifier.fillMaxWidth().height(16.dp).semantics { contentDescription = description }) {
-            val gap = GAP.toPx()
-            val split = (size.width - gap) * (left.second / total).toFloat()
-            // Both grow from where they meet
-            clipRect(left = split * (1 - reveal.value), right = split + (size.width - split) * reveal.value) {
-                segment(colors.first, Rect(Offset.Zero, Size(split, size.height)), first = true, last = false)
-                segment(colors.second, Rect(Offset(split + gap, 0f), Size(size.width - split - gap, size.height)), first = false, last = true)
+fun SplitBar(
+    left: Pair<String, Double>,
+    right: Pair<String, Double>,
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+    text: (Double, share: Double) -> String,
+) {
+    val part = (left.second / (left.second + right.second)).toFloat()
+    val share = Math.round(left.second / (left.second + right.second) * 1000) / 10.0
+    val rows = listOf(left.first to text(left.second, share), right.first to text(right.second, 100 - share))
+    val colors = pairColors().toList()
+    Column {
+        SegmentBar(listOf(Segment(0f, part, colors[0]), Segment(part, 1f, colors[1])), selected,
+            rows.joinToString(", ") { "${it.first} ${it.second}" }, "split", left to right, revealFrom = part, onSelect = onSelect)
+        Column(Modifier.selectableGroup()) {
+            rows.forEachIndexed { i, (label, value) ->
+                SelectableValue(label, value, i == selected, { onSelect(if (i == selected) null else i) }) { Swatch(colors[i]) }
             }
         }
-        ValueRow(left.first, leftText, colors.first)
-        ValueRow(right.first, rightText, colors.second)
     }
 }
 
@@ -263,7 +381,6 @@ internal fun ZoneKind.label() = when (this) {
 /** Heart rate zones on one band, to scale; each starts where the one before ends. */
 @Composable
 fun ZoneBand(zones: TrainingZones, serviceName: String) {
-    val spacing = MaterialTheme.spacing
     val kinds = ZoneKind.entries.zip(zones.upTo)
     val limits = listOf(zones.from) + zones.upTo
     fun bpm(v: Double) = Fmt.num(Math.round(v).toDouble())
@@ -273,20 +390,16 @@ fun ZoneBand(zones: TrainingZones, serviceName: String) {
     }
     val colors = kinds.indices.map { zoneColor(it + 1, kinds.size) }
     val description = rows.joinToString(", ") { "${it.second} ${it.third}" }
-    Canvas(Modifier.fillMaxWidth().height(24.dp).testTag("zones").semantics { contentDescription = description }) {
-        val span = limits.last() - limits.first()
-        fun x(v: Double) = ((v - limits.first()) / span).toFloat() * size.width
-        colors.forEachIndexed { i, color ->
-            val left = x(limits[i])
-            val right = x(limits[i + 1]) - if (i < colors.lastIndex) GAP.toPx() else 0f
-            segment(color, Rect(left, 0f, right, size.height), i == 0, i == colors.lastIndex)
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
+    val span = limits.last() - limits.first()
+    fun x(v: Double) = ((v - limits.first()) / span).toFloat()
+    SegmentBar(colors.mapIndexed { i, color -> Segment(x(limits[i]), x(limits[i + 1]), color) }, selected, description, "zones", zones) { selected = it }
+    Column(Modifier.selectableGroup()) {
         rows.forEachIndexed { i, (kind, label, range) ->
-            ValueRow(label, range, colors[i])
-            if (kind in zones.notRecommended) Text(stringResource(R.string.zone_not_recommended, serviceName),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SelectableValue(label, range, i == selected, { selected = if (selected == i) null else i }, details = {
+                if (kind in zones.notRecommended) Text(stringResource(R.string.zone_not_recommended, serviceName), Modifier.padding(start = 20.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }) { Swatch(colors[i]) }
         }
     }
 }
@@ -345,7 +458,7 @@ private fun HistoryPlot(value: HistoryValue, points: List<LedgerMeasurement>, cu
     val gutter = yLabels.maxOf { it.second.size.width }
 
     Canvas(
-        Modifier.fillMaxWidth().height(200.dp).testTag("history").semantics { contentDescription = description }
+        Modifier.fillMaxWidth().height(200.dp).testTag("history").revealWhenSeen(reveal).semantics { contentDescription = description }
             .pointerInput(points, gutter) {
                 val plot = Plot(gutter + 8.dp.toPx() + DOT.toPx(), size.width - DOT.toPx(), times)
                 detectTapGestures { selected = plot.nearest(it.x) }

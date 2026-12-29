@@ -7,6 +7,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -115,6 +117,65 @@ class BodyTest {
         assertTrue("Water 58 %" in description("composition"))
         val history = description("history")
         listOf("2023", "79.6 kg", "84 kg").forEach { assertTrue("$it in $history", it in history) }
+    }
+
+    // ---- Bars and lines belong together ----
+
+    private fun line(text: String) = compose.onNode(hasText(text) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+    private fun tapBar(tag: String, x: Float, scroll: Boolean = true) = compose.onNodeWithTag(tag).apply { if (scroll) performScrollTo() }.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * x, height / 2f)) }
+
+    @Test
+    fun `a tap on the composition marks its line, and once more clears it`() {
+        show()
+        tapBar("composition", 0.3f)
+        line("Water").assertIsSelected()
+        compose.onNodeWithText("46.2 kg of 79.6 kg body weight", useUnmergedTree = true).assertExists()
+        tapBar("composition", 0.3f)
+        line("Water").assertIsNotSelected()
+        line("Fat reserve").performScrollTo().performClick()
+        line("Fat reserve").assertIsSelected()
+        tapBar("composition", 0.63f)
+        line("Muscle protein").assertIsSelected()
+        line("Fat reserve").assertIsNotSelected()
+    }
+
+    @Test
+    fun `dragging along a bar walks through its parts`() {
+        show()
+        compose.onNodeWithTag("composition").performScrollTo().performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * 0.1f, height / 2f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.4f, height / 2f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)); up()
+        }
+        line("Passive body tissue").assertIsSelected()
+    }
+
+    @Test
+    fun `the comparison of the sides chooses the region of the body`() {
+        show()
+        compose.onAllNodesWithTag("split")[0].performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
+        line("Left arm").assertIsSelected()
+        line("Right arm").assertIsNotSelected()
+        compose.onNodeWithText("6.6 % of the muscle mass", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a tap on a zone marks its line`() {
+        compose.setContent { GymSyncTheme { Column { ZoneBand(checkNotNull(m.trainingZones), "vicoach") } } }
+        tapBar("zones", 0.9f, scroll = false)
+        line("Peak").assertIsSelected()
+        line("Regenerative").performClick()
+        line("Peak").assertIsNotSelected()
+    }
+
+    @Test
+    fun `a narrow part is easier to hit than it looks`() {
+        val c = androidx.compose.ui.graphics.Color.Red
+        val bar = listOf(Segment(0f, 0.6f, c), Segment(0.6f, 0.63f, c), Segment(0.63f, 0.9f, c))
+        assertEquals(0, segmentAt(bar, 0.5f, 0.1f))
+        assertEquals("just beside it", 1, segmentAt(bar, 0.59f, 0.1f))
+        assertEquals(1, segmentAt(bar, 0.61f, 0.1f))
+        assertEquals(2, segmentAt(bar, 0.8f, 0.1f))
+        assertNull("the gap of an incomplete bar", segmentAt(bar, 0.95f, 0.1f))
     }
 
     // ---- Rating ----

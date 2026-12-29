@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -195,6 +196,8 @@ class ScreenshotTest {
         shot("measurement_missing", before = {
             compose.onNode(androidx.compose.ui.test.hasContentDescription("seen from the front", substring = true))
                 .performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.39f, height * 0.7f)) }
+            compose.onNodeWithTag("composition").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)) }
+            compose.onNodeWithText("Outside the cells").performClick()
         }) { MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs)) }
     }
 

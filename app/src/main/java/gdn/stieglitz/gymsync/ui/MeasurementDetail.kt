@@ -1,8 +1,12 @@
 package gdn.stieglitz.gymsync.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,12 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +40,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -79,7 +85,7 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
         ) {
             Head(m, previous)
             if (m.muscleParts.isNotEmpty()) MusclesCard(m, previous, service)
-            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition) }
+            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg) }
             m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, it, "${Fmt.num(it.value)} kg", service) }
             WaterCard(m, service)
             m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, it, "${Fmt.num1(it.value)} °", service) }
@@ -174,12 +180,8 @@ private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, serv
     val spacing = MaterialTheme.spacing
     val scheme = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<BodyPart?>(null) }
-    // The details open where the tap was
-    var inFigure by rememberSaveable { mutableStateOf(false) }
-    val select: (BodyPart, Boolean) -> Unit = { part, figure ->
-        selected = if (selected == part && inFigure == figure) null else part
-        inFigure = figure
-    }
+    // Figure, list and bars share one choice; the place below the figure tells about it
+    val select: (BodyPart) -> Unit = { part -> selected = part.takeIf { it != selected } }
     val missing = stringResource(R.string.body_not_measured)
     val texts = BodyPart.entries.associateWith { part ->
         m.muscleParts[part]?.let { v -> listOfNotNull("${Fmt.num1(v.value)} kg", v.rating?.let { ratingText(it) }).joinToString(", ") } ?: missing
@@ -189,28 +191,34 @@ private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, serv
     val colors = m.muscleParts.mapValues { (_, v) -> v.rating?.color() ?: scheme.surfaceContainerHighest }
 
     DetailCard(R.string.muscles_title, stringResource(R.string.muscles_hint)) {
-        Figure(m, colors, selected, description, Modifier.align(Alignment.CenterHorizontally)) { select(it, true) }
-        selected?.takeIf { inFigure }?.let { part ->
-            Column(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(scheme.secondaryContainer).padding(spacing.md)
-                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            ) {
-                LabelValue(Modifier, stringResource(part.label()), checkNotNull(texts[part]), null)
-                PartDetails(part, m, previous)
+        Figure(m, colors, selected, description, Modifier.align(Alignment.CenterHorizontally), select)
+        // Always there, so nothing below it jumps when a region is chosen
+        Box(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(scheme.surfaceContainerHigh).heightIn(min = 72.dp)
+                .padding(spacing.md).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            AnimatedContent(selected, transitionSpec = Motion.swapUp(), label = "region") { part ->
+                if (part == null) Text(stringResource(R.string.region_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                else Column(Modifier.fillMaxWidth()) {
+                    LabelValue(Modifier, stringResource(part.label()), checkNotNull(texts[part]), null)
+                    PartDetails(part, m, previous)
+                }
             }
         }
-        m.muscleParts.values.mapNotNull { it.rating?.steps }.distinct().singleOrNull()?.let { LevelLegend(it) }
+        m.muscleParts.values.mapNotNull { it.rating?.steps }.distinct().singleOrNull()?.let { LevelLegend(it, selected?.let { part -> m.muscleParts[part]?.rating?.position }) }
         if (m.muscleParts.values.any { it.rating != null }) Text(stringResource(R.string.rating_by, service), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
 
         Column(Modifier.selectableGroup()) {
             PART_ORDER.forEach { part ->
-                PartRow(part, m.muscleParts[part], checkNotNull(texts[part]), part == selected, { select(part, false) }) {
-                    AnimatedVisibility(part == selected && !inFigure) { PartDetails(part, m, previous, Modifier.padding(start = 20.dp)) }
+                val value = m.muscleParts[part]
+                SelectableValue(stringResource(part.label()), checkNotNull(texts[part]), part == selected, { select(part) }, enabled = value != null) {
+                    Spacer(Modifier.size(12.dp).clip(CircleShape).background(value?.rating?.color() ?: scheme.surfaceContainerHighest))
                 }
             }
         }
-        Sides(R.string.compare_arms, m.muscleParts[BodyPart.LEFT_ARM], m.muscleParts[BodyPart.RIGHT_ARM])
-        Sides(R.string.compare_legs, m.muscleParts[BodyPart.LEFT_LEG], m.muscleParts[BodyPart.RIGHT_LEG])
+        Sides(R.string.compare_arms, m, BodyPart.RIGHT_ARM, BodyPart.LEFT_ARM, selected, select)
+        Sides(R.string.compare_legs, m, BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG, selected, select)
     }
 }
 
@@ -239,7 +247,10 @@ private fun Figure(m: LedgerMeasurement, colors: Map<BodyPart, Color>, selected:
                     m.muscleParts[part]?.let {
                         val chip = part == BodyPart.TRUNK
                         Column(
-                            Modifier.align(BiasAlignment(x, 2 * y - 1))
+                            // The number is as good a target as the region it belongs to
+                            Modifier.align(BiasAlignment(x, 2 * y - 1)).clip(MaterialTheme.shapes.small).clickable { onSelect(part) }
+                                .then(if (part == selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                                .then(if (chip) Modifier else Modifier.padding(horizontal = spacing.xs, vertical = spacing.sm))
                                 .then(if (chip) Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = spacing.sm, vertical = spacing.xs) else Modifier),
                             horizontalAlignment = if (x < 0) Alignment.Start else if (x > 0) Alignment.End else Alignment.CenterHorizontally,
                         ) {
@@ -257,34 +268,27 @@ private fun Figure(m: LedgerMeasurement, colors: Map<BodyPart, Color>, selected:
 }
 
 @Composable
-private fun LevelLegend(steps: Int) {
+private fun LevelLegend(steps: Int, marked: Int?) {
     val spacing = MaterialTheme.spacing
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Text(stringResource(R.string.rating_level, 1), style = MaterialTheme.typography.labelSmall)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            (1..steps).forEach { Spacer(Modifier.weight(1f).height(8.dp).background(levelColor(it, steps))) }
+            (1..steps).forEach { step ->
+                val grow by animateFloatAsState(if (step == marked) 1f else 0f, tween(Motion.SHORT), label = "level")
+                val color = levelColor(step, steps)
+                val frame = MaterialTheme.colorScheme.onSurface
+                Canvas(Modifier.weight(1f).height(18.dp)) {
+                    val height = (8 + 8 * grow).dp.toPx()
+                    val at = Offset(0f, (size.height - height) / 2)
+                    drawRect(color, at, Size(size.width, height))
+                    if (grow > 0) drawRect(frame, at, Size(size.width, height), alpha = grow, style = Stroke(2.dp.toPx()))
+                }
+            }
         }
         Text(stringResource(R.string.rating_level, steps), style = MaterialTheme.typography.labelSmall)
     }
 }
 
-/** The same as a tap on the figure, for everybody who cannot aim at an arm. */
-@Composable
-private fun PartRow(part: BodyPart, value: RatedValue?, text: String, selected: Boolean, onClick: () -> Unit, details: @Composable () -> Unit) {
-    val spacing = MaterialTheme.spacing
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow)
-            .selectable(selected, enabled = value != null, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = spacing.sm, vertical = spacing.md),
-    ) {
-        LabelValue(Modifier, stringResource(part.label()), text) {
-            Spacer(Modifier.size(12.dp).clip(CircleShape).background(value?.rating?.color() ?: scheme.surfaceContainerHighest))
-        }
-        details()
-    }
-}
 
 /** Share of all muscles and change since the measurement before, as far as both are known. */
 @Composable
@@ -302,10 +306,14 @@ private fun PartDetails(part: BodyPart, m: LedgerMeasurement, previous: LedgerMe
 
 /** Both sides next to each other, ordered as in the figure, only if both were measured. Numbers without any interpretation. */
 @Composable
-private fun Sides(@StringRes title: Int, left: RatedValue?, right: RatedValue?) {
-    if (left == null || right == null) return
+private fun Sides(@StringRes title: Int, m: LedgerMeasurement, right: BodyPart, left: BodyPart, selected: BodyPart?, onSelect: (BodyPart) -> Unit) {
+    val rightKg = m.muscleParts[right]?.value ?: return
+    val leftKg = m.muscleParts[left]?.value ?: return
+    val sides = listOf(right, left)
     Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
-    SplitBar(stringResource(R.string.side_right) to right.value, stringResource(R.string.side_left) to left.value) { kg, share -> "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %" }
+    // The same choice as in the figure: whoever taps the right arm here sees it there too
+    SplitBar(stringResource(R.string.side_right) to rightKg, stringResource(R.string.side_left) to leftKg,
+        sides.indexOf(selected).takeIf { it >= 0 }, { i -> (i?.let(sides::get) ?: selected)?.let(onSelect) }) { kg, share -> "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %" }
 }
 
 // ---- Values with a rating, water, heart ----
@@ -327,8 +335,9 @@ private fun WaterCard(m: LedgerMeasurement, service: String) {
     val outside = m.waterOutsideCellsKg
     if (inside == null && outside == null && m.waterBalance == null) return
     DetailCard(R.string.water_title) {
+        var selected by rememberSaveable { mutableStateOf<Int?>(null) }
         val missing = stringResource(R.string.body_not_measured)
-        if (inside != null && outside != null) SplitBar(stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside) { kg, share ->
+        if (inside != null && outside != null) SplitBar(stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside, selected, { selected = it }) { kg, share ->
             "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %"
         } else if (inside != null || outside != null) {
             ValueRow(stringResource(R.string.water_inside), inside?.let { "${Fmt.num1(it)} kg" } ?: missing)

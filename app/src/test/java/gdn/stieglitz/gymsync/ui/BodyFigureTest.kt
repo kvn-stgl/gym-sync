@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import gdn.stieglitz.gymsync.data.BodyPart
 import gdn.stieglitz.gymsync.data.ThemeMode
@@ -34,7 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The body figure: what a tap selects, and sheets to look at in build/outputs/figure (no reference images). */
+/** The body figure: what a tap selects, and how it looks in both sizes. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w900dp-h480dp-xxhdpi", application = android.app.Application::class)
@@ -60,7 +61,11 @@ class BodyFigureTest {
                 }
             }
         }
-        compose.onRoot().captureRoboImage(filePath = "build/outputs/figure/$name.png")
+        compose.onRoot().captureRoboImage(
+            filePath = "src/test/screenshots/body_figure_$name.png",
+            // As in ScreenshotTest: anti-aliasing differs between macOS and Linux
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f)),
+        )
     }
 
     private val large = @Composable {
