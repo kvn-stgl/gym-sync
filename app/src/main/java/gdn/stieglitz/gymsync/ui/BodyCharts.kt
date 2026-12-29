@@ -55,9 +55,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -92,26 +89,6 @@ import kotlin.math.abs
 
 private val GAP = 2.dp
 
-/** 0 to 1 once per [key], starting when [revealWhenSeen] says so; at once with system animations off. */
-@Composable
-internal fun rememberReveal(key: Any?): Reveal = remember(key) { Reveal() }.also { reveal ->
-    LaunchedEffect(reveal, reveal.seen) { if (reveal.seen) reveal.progress.animateTo(1f, Motion.reveal()) }
-}
-
-internal class Reveal {
-    var seen by mutableStateOf(false)
-    val progress = Animatable(0f)
-    val value get() = progress.value
-}
-
-/** The page is laid out as a whole, so without this a graphic further down would be done before anybody scrolls to it. */
-internal fun Modifier.revealWhenSeen(reveal: Reveal) = onGloballyPositioned {
-    if (!reveal.seen && seenEnough(it.boundsInWindow().height, it.size.height, it.findRootCoordinates().size.height)) reveal.seen = true
-}
-
-/** Half of the graphic, or a quarter of the window: in split screen a tall graphic never fits by half. */
-internal fun seenEnough(visible: Float, height: Int, window: Int) = visible > 0 && visible >= minOf(height / 2f, window / 4f)
-
 @Composable
 fun ratingText(rating: Rating): String = stringResource(R.string.rating_step, rating.position, rating.steps)
 
@@ -121,9 +98,8 @@ fun RatingScale(rating: Rating, serviceName: String, modifier: Modifier = Modifi
     val scheme = MaterialTheme.colorScheme
     val text = ratingText(rating)
     val colors = (1..rating.steps).map { levelColor(it, rating.steps) }
-    val reveal = rememberReveal(rating)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        Canvas(Modifier.fillMaxWidth().height(20.dp).testTag("scale").revealWhenSeen(reveal).semantics { contentDescription = text }) {
+        Canvas(Modifier.fillMaxWidth().height(20.dp).testTag("scale").semantics { contentDescription = text }) {
             val gap = GAP.toPx()
             val step = (size.width - gap * (rating.steps - 1)) / rating.steps
             val bar = 8.dp.toPx()
@@ -131,7 +107,7 @@ fun RatingScale(rating: Rating, serviceName: String, modifier: Modifier = Modifi
             colors.forEachIndexed { i, color ->
                 segment(color, Rect(Offset(i * (step + gap), top), Size(step, bar)), i == 0, i == colors.lastIndex)
             }
-            val center = Offset((rating.position - 1) * reveal.value * (step + gap) + step / 2, size.height / 2)
+            val center = Offset((rating.position - 1) * (step + gap) + step / 2, size.height / 2)
             drawCircle(scheme.surfaceContainerLow, 10.dp.toPx(), center)
             drawCircle(scheme.onSurface, 8.dp.toPx(), center)
             drawCircle(scheme.surfaceContainerLow, 3.dp.toPx(), center)
@@ -221,8 +197,6 @@ internal fun segmentAt(segments: List<Segment>, x: Float, min: Float): Int? {
 /**
  * A bar whose parts can be tapped, or explored by dragging. The marked part grows and gets a frame,
  * like a region of the body figure; the others keep their colour, because it carries meaning.
- *
- * @param revealFrom where the bar starts to grow, as a share of its width
  */
 @Composable
 internal fun SegmentBar(
@@ -230,19 +204,16 @@ internal fun SegmentBar(
     selected: Int?,
     description: String,
     tag: String,
-    revealKey: Any?,
     empty: Color? = null,
-    revealFrom: Float = 0f,
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
-    val reveal = rememberReveal(revealKey)
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
     val grown = segments.indices.map { animateFloatAsState(if (it == selected) 1f else 0f, tween(Motion.SHORT), label = "segment") }
     Canvas(
         // As high as a finger needs; the bar itself is thinner
-        Modifier.fillMaxWidth().height(48.dp).testTag(tag).revealWhenSeen(reveal).semantics { contentDescription = description }
+        Modifier.fillMaxWidth().height(48.dp).testTag(tag).semantics { contentDescription = description }
             .pointerInput(segments) {
                 detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
             }
@@ -254,20 +225,16 @@ internal fun SegmentBar(
                 }
             },
     ) {
-        val r = reveal.value
         fun rect(s: Segment, i: Int, grow: Float): Rect {
             val height = 24.dp.toPx() + 8.dp.toPx() * grow
             val gap = if (i < segments.lastIndex || s.to < 0.999f) GAP.toPx() else 0f
             return Rect(Offset(s.from * size.width, (size.height - height) / 2), Size((s.to - s.from) * size.width - gap, height))
         }
-        // The frame of a part at the edge may stand out a little, so the clip only holds while the bar grows
-        clipRect(left = if (r < 1) size.width * revealFrom * (1 - r) else -GAP.toPx(), right = if (r < 1) size.width * (revealFrom + (1 - revealFrom) * r) else size.width + GAP.toPx()) {
-            if (empty != null) segment(empty, rect(Segment(0f, 1f, empty), segments.size, 0f), first = true, last = true)
-            segments.forEachIndexed { i, s -> segment(s.color, rect(s, i, grown[i].value), i == 0, i == segments.lastIndex && empty == null) }
-            segments.forEachIndexed { i, s ->
-                val grow = grown[i].value
-                if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
-            }
+        if (empty != null) segment(empty, rect(Segment(0f, 1f, empty), segments.size, 0f), first = true, last = true)
+        segments.forEachIndexed { i, s -> segment(s.color, rect(s, i, grown[i].value), i == 0, i == segments.lastIndex && empty == null) }
+        segments.forEachIndexed { i, s ->
+            val grow = grown[i].value
+            if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
         }
     }
 }
@@ -310,7 +277,7 @@ fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = nul
             val last = i == shares.lastIndex && !incomplete
             Segment((ends[i] / whole).toFloat(), if (last) 1f else (ends[i + 1] / whole).toFloat(), tissueColor(kind))
         }
-        SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition", composition,
+        SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
             empty = scheme.surfaceContainerHighest.takeIf { incomplete }) { selected = it?.let { i -> shares[i].first } }
         if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
@@ -345,7 +312,7 @@ fun SplitBar(
     val colors = pairColors().toList()
     Column {
         SegmentBar(listOf(Segment(0f, part, colors[0]), Segment(part, 1f, colors[1])), selected,
-            rows.joinToString(", ") { "${it.first} ${it.second}" }, "split", left to right, revealFrom = part, onSelect = onSelect)
+            rows.joinToString(", ") { "${it.first} ${it.second}" }, "split", onSelect = onSelect)
         Column(Modifier.selectableGroup()) {
             rows.forEachIndexed { i, (label, value) ->
                 SelectableValue(label, value, i == selected, { onSelect(if (i == selected) null else i) }) { Swatch(colors[i]) }
@@ -397,7 +364,7 @@ fun ZoneBand(zones: TrainingZones, serviceName: String) {
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val span = limits.last() - limits.first()
     fun x(v: Double) = ((v - limits.first()) / span).toFloat()
-    SegmentBar(colors.mapIndexed { i, color -> Segment(x(limits[i]), x(limits[i + 1]), color) }, selected, description, "zones", zones) { selected = it }
+    SegmentBar(colors.mapIndexed { i, color -> Segment(x(limits[i]), x(limits[i + 1]), color) }, selected, description, "zones") { selected = it }
     Column(Modifier.selectableGroup()) {
         rows.forEachIndexed { i, (kind, label, range) ->
             SelectableValue(label, range, i == selected, { selected = if (selected == i) null else i }, details = {
@@ -453,7 +420,8 @@ private fun HistoryPlot(value: HistoryValue, points: List<LedgerMeasurement>, cu
 
     Text(text(selected), style = MaterialTheme.typography.titleSmall)
     val description = stringResource(R.string.history_description, stringResource(value.label), points.indices.joinToString("; ", transform = ::text))
-    val reveal = rememberReveal(points)
+    val reveal = remember(points) { Animatable(0f) }
+    LaunchedEffect(points) { reveal.animateTo(1f, Motion.reveal()) }
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant)
     val yLabels = remember(axis, style) { axis.ticks.map { it to measurer.measure(Fmt.num1(it), style) } }
@@ -462,7 +430,7 @@ private fun HistoryPlot(value: HistoryValue, points: List<LedgerMeasurement>, cu
     val gutter = yLabels.maxOf { it.second.size.width }
 
     Canvas(
-        Modifier.fillMaxWidth().height(200.dp).testTag("history").revealWhenSeen(reveal).semantics { contentDescription = description }
+        Modifier.fillMaxWidth().height(200.dp).testTag("history").semantics { contentDescription = description }
             .pointerInput(points, gutter) {
                 val plot = Plot(gutter + 8.dp.toPx() + DOT.toPx(), size.width - DOT.toPx(), times)
                 detectTapGestures { selected = plot.nearest(it.x) }

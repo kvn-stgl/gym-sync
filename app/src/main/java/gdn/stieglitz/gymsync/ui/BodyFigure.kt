@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,11 +63,10 @@ fun BodyFigure(
     val fills by rememberUpdatedState(colors)
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
-    val reveal = rememberReveal(Unit)
     val frame = remember { Animatable(0f) }
     LaunchedEffect(selected) { frame.snapTo(0f); frame.animateTo(1f, tween(Motion.SHORT)) }
     Spacer(
-        modifier.aspectRatio(FIGURE_RATIO).revealWhenSeen(reveal).semantics { contentDescription = description }
+        modifier.aspectRatio(FIGURE_RATIO).semantics { contentDescription = description }
             .pointerInput(Unit) {
                 detectTapGestures { p ->
                     val scale = size.width / FIGURE_WIDTH
@@ -98,7 +96,7 @@ fun BodyFigure(
                         if (fill == null) {
                             drawPath(path, scheme.outline, style = dashes)
                         } else {
-                            drawPath(path, lerp(scheme.surfaceContainerHighest, fill, reveal.value))
+                            drawPath(path, fill)
                             // Gives a faint fill an edge, and is not visible around a strong one
                             if (part != marked) drawPath(path, fill.copy(alpha = maxOf(EDGE_ALPHA, fill.alpha)), style = line)
                         }
