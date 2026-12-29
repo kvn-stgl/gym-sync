@@ -58,8 +58,10 @@ fun BodyScreen(vm: MainViewModel, pullToReload: () -> Boolean, onOpen: (LedgerMe
     val report by vm.lastReport.collectAsStateWithLifecycle()
     val active by vm.syncRunning.collectAsStateWithLifecycle()
     val waiting by vm.syncWaiting.collectAsStateWithLifecycle()
+    val retrying by vm.syncRetrying.collectAsStateWithLifecycle()
+    val oldApp by vm.oldApp.collectAsStateWithLifecycle()
     val canPull by remember(pullToReload) { derivedStateOf(pullToReload) }
-    BodyContent(BodyUi(ledger.measurementsByTime(), services?.get(SourceId.VICOACH) ?: ServiceUi(), report, active && !waiting, waiting, canPull), BodyActions(vm::reloadMeasurements, onOpen))
+    BodyContent(BodyUi(ledger.measurementsByTime(), services?.get(SourceId.VICOACH) ?: ServiceUi(), report, active && !waiting, waiting, retrying, oldApp, canPull), BodyActions(vm::reloadMeasurements, onOpen))
 }
 
 data class BodyUi(
@@ -71,6 +73,10 @@ data class BodyUi(
     val running: Boolean = false,
     /** Asked for, but not started yet */
     val waiting: Boolean = false,
+    /** Waiting too, but [report] is about an earlier try of the same request */
+    val retrying: Boolean = false,
+    /** Lanista Sync is still installed: nothing is synced until it is gone */
+    val oldApp: Boolean = false,
     /** False while the title is collapsed: pulling down brings that back first */
     val canPull: Boolean = true,
 )
@@ -84,7 +90,7 @@ fun BodyContent(ui: BodyUi, actions: BodyActions) {
     val spacing = MaterialTheme.spacing
     val connected = ui.service.state == ServiceState.CONNECTED
     val pull = rememberPullToRefreshState()
-    Box(Modifier.fillMaxSize().pullToRefresh(ui.running, pull, enabled = connected && ui.canPull && !ui.running, onRefresh = actions.onReload)) {
+    Box(Modifier.fillMaxSize().pullToRefresh(ui.running, pull, enabled = connected && ui.canPull && !ui.running && !ui.oldApp, onRefresh = actions.onReload)) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, bottom = spacing.xl),
@@ -107,23 +113,25 @@ private fun ReloadRow(ui: BodyUi, connected: Boolean, onReload: () -> Unit) {
     val failedEarly = ui.report?.takeIf { !it.ok && it.sources.isEmpty() && it.outcome != null }
     val failed = failedEarly != null || (own != null && own.outcome != SyncOutcome.SUCCESS)
     val incomplete = own?.counts?.let { it.measurementsSkipped + it.measurementsLocked > 0 } == true
-    val idle = !ui.running && !ui.waiting
+    // While a failed run waits for its next try, the reason says more than the waiting
+    val result = !ui.oldApp && !ui.running && (!ui.waiting || ui.retrying)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
             Text(
                 when {
+                    ui.oldApp -> stringResource(R.string.old_app_title)
                     ui.running -> stringResource(R.string.status_syncing)
-                    ui.waiting -> stringResource(R.string.body_reload_waiting)
+                    !result -> stringResource(R.string.body_reload_waiting)
                     failedEarly != null -> reportText(failedEarly)
                     failed -> sourceReportText(checkNotNull(own))
-                    else -> ui.service.syncedAtMs?.let { stringResource(R.string.body_reloaded, Fmt.dateTime(it)) } ?: stringResource(R.string.status_never)
+                    else -> ui.service.syncedAtMs?.let { stringResource(R.string.body_checked, Fmt.dateTime(it)) } ?: stringResource(R.string.status_never)
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (idle && failed) scheme.error else scheme.onSurfaceVariant,
+                color = if (ui.oldApp || result && failed) scheme.error else scheme.onSurfaceVariant,
             )
-            if (idle && !failed && incomplete) Text(sourceReportText(checkNotNull(own)), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            if (result && !failed && incomplete) Text(sourceReportText(checkNotNull(own)), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
-        if (connected) IconButton(onReload, enabled = !ui.running) { Icon(Icons.Filled.Refresh, stringResource(R.string.body_reload)) }
+        if (connected) IconButton(onReload, enabled = !ui.running && !ui.oldApp) { Icon(Icons.Filled.Refresh, stringResource(R.string.body_reload)) }
     }
 }
 

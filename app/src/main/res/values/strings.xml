@@ -420,7 +420,7 @@
     <string name="tab_body">Body</string>
     <string name="body_empty">No measurements yet. They appear here after the next sync.</string>
     <string name="body_reload">Load measurements again</string>
-    <string name="body_reloaded">Last loaded: %1$s</string>
+    <string name="body_checked">Last checked: %1$s</string>
     <string name="body_reload_waiting">Waiting to start, for example for a connection</string>
     <string name="body_latest">Latest measurement</string>
     <string name="body_title">Body measurement</string>

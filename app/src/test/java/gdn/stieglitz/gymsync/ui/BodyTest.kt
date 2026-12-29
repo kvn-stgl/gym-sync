@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -318,6 +319,25 @@ class BodyTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h3400dp")
+    fun `a tapped mark stays selected where its section cannot get up to the marks`() {
+        show()
+        fun mark(name: String) = compose.onNode(hasText(name) and hasClickAction())
+        val before = top("Water distribution")
+        for (name in listOf("Metabolism", "Heart", "Metabolism")) {
+            mark(name).performClick()
+            compose.waitForIdle()
+            mark(name).assertIsSelected()
+        }
+        val chip = mark("Metabolism").fetchSemanticsNode()
+        assertTrue("the page has moved", top("Water distribution") < before)
+        assertTrue("but not up to the marks", top("Water distribution") - chip.positionInRoot.y - chip.size.height > 120f)
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.3f) }
+        compose.waitForIdle()
+        mark("Body").assertIsSelected()
+    }
+
+    @Test
     fun `the mark of the section in view is selected`() {
         show()
         fun selected(name: String) = compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().first().config.getOrNull(SemanticsProperties.Selected)
@@ -495,7 +515,7 @@ class BodyTest {
     @Test
     fun `the button and pulling down load the measurements again`() {
         list(BodyUi(BodySamples.all, connected))
-        compose.onNodeWithText("Last loaded:", substring = true).assertExists()
+        compose.onNodeWithText("Last checked:", substring = true).assertExists()
         compose.onNodeWithContentDescription("Load measurements again").performClick()
         assertEquals(1, reloads)
         compose.onRoot().performTouchInput { swipeDown() }
@@ -521,6 +541,25 @@ class BodyTest {
         compose.onNodeWithText("Waiting to start", substring = true).assertExists()
         compose.onNodeWithContentDescription("Load measurements again").performClick()
         assertEquals(1, reloads)
+        ui = ui.copy(retrying = true)
+        compose.onNodeWithText("Waiting to start", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No connection to vicoach", substring = true).assertExists()
+    }
+
+    @Test
+    fun `another service that failed does not hide that vicoach was checked`() {
+        list(BodyUi(BodySamples.all, connected, waiting = true, retrying = true))
+        compose.onNodeWithText("Last checked:", substring = true).assertExists()
+    }
+
+    @Test
+    fun `next to the old app nothing can be loaded, and the page says why`() {
+        list(BodyUi(BodySamples.all, connected, oldApp = true))
+        compose.onNodeWithText("Lanista Sync is still installed").assertExists()
+        compose.onNodeWithContentDescription("Load measurements again").assertIsNotEnabled()
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(0, reloads)
     }
 
     @Test

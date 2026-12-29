@@ -73,6 +73,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val syncWaiting: StateFlow<Boolean> = SyncScheduler.nowState(app)
         .map { infos -> infos.any { it.state == WorkInfo.State.ENQUEUED } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Waiting for its next try, and [lastReport] tells how the last one went */
+    val syncRetrying: StateFlow<Boolean> = combine(SyncScheduler.nowState(app), c.store.lastReport) { infos, report ->
+        report?.workId != null && infos.any { it.state == WorkInfo.State.ENQUEUED && it.id.toString() == report.workId }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val nextAutoSyncMs: StateFlow<Long?> = SyncScheduler.periodicState(app)
         .map { infos -> infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }?.nextScheduleTimeMillis }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

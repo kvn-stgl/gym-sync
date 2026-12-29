@@ -102,10 +102,15 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
         // The section below the marks; none once the page is past the last one
         val line = with(LocalDensity.current) { 120.dp.roundToPx() }
         val names = sections.map { it.first }
+        // The mark tapped last, and where the page came to rest (null: still on the way). It counts until the page
+        // moves again: the sections near the end do not get up to the marks
+        var jump by remember { mutableStateOf<Pair<Int, Int?>?>(null) }
         val current by remember(names, line) {
             derivedStateOf {
                 val y = scroll.value + line
+                val tapped = jump?.takeIf { (_, rest) -> rest == null || rest == scroll.value }?.first
                 when {
+                    tapped != null -> tapped
                     (starts[R.string.history_title] ?: Int.MAX_VALUE) <= y -> null
                     // A short last section never gets up to the marks
                     scroll.value > 0 && !scroll.canScrollForward && (starts[names.lastOrNull()] ?: 0) >= scroll.value -> names.last()
@@ -121,7 +126,12 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                     val visible = remember { BringIntoViewRequester() }
                     // With large type the marks do not all fit
                     LaunchedEffect(selected) { if (selected) visible.bringIntoView() }
-                    FilterChip(selected, onClick = { starts[name]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }, label = { Text(stringResource(name)) },
+                    FilterChip(selected, onClick = { starts[name]?.let { y -> scope.launch {
+                        val mine = Pair<Int, Int?>(name, null)
+                        jump = mine
+                        // Another tap may have taken over meanwhile
+                        try { scroll.animateScrollTo(y) } finally { if (jump === mine) jump = name to scroll.value }
+                    } } }, label = { Text(stringResource(name)) },
                         modifier = Modifier.bringIntoViewRequester(visible))
                 }
             }
