@@ -29,6 +29,23 @@ class DebugLogTest {
     }
 
     @Test
+    fun vicoachLoginsAreRedacted() {
+        val secret = "s3cr3tValue"
+        listOf(
+            """{"user":"me@example.org","password":"$secret"}""", """{"koasess":"$secret","koasesssig":"$secret"}""",
+            """{"koa:sess":"$secret","koa:sess.sig":"$secret"}""", """{"Cookie":"a=$secret","Set-Cookie":"b=$secret"}""",
+            "koasess: $secret", "koasesssig=$secret", "koa:sess=$secret; koa:sess.sig=$secret",
+            "Cookie: a=1; b=$secret", "set-cookie: b=$secret; Path=/; HttpOnly", "\"$secret-long-enough-token\"",
+        ).forEach { line ->
+            val red = Redact.text(line)
+            assertTrue(red, secret !in red && "example.org" !in red)
+        }
+        assertEquals("the rest stays readable", "{\"status\":\"ok\"}", Redact.text("{\"status\":\"ok\"}"))
+        assertEquals("\"short\"", Redact.text("\"short\""))
+        assertEquals("next line", Redact.text("Cookie: a=1\nnext line").lines().last())
+    }
+
+    @Test
     fun clearRemovesTheFile() {
         val file = tempFile()
         val log = DebugLog(file)

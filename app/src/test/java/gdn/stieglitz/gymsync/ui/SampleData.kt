@@ -131,6 +131,7 @@ object SampleData {
     val services = mapOf(
         SourceId.LANISTA to ServiceUi(ServiceState.CONNECTED, SourceReport(SourceId.LANISTA, SyncOutcome.SUCCESS, report.counts), report.finishedAtEpochMs),
         SourceId.TECHNOGYM to ServiceUi(),
+        SourceId.VICOACH to ServiceUi(),
     )
 
     val weight = WeightReading(81.9, nowMs - 9 * 3_600_000L, "com.example.scale", nowMs)

@@ -1,16 +1,21 @@
-Gym Sync überträgt deine Trainings aus Lanista und Technogym nach Health Connect. Dort sehen Google Fit, Fitbit, Samsung Health und andere Apps, was du im Studio trainiert hast. Du verbindest nur die Dienste, die du nutzt. Die App hieß früher Lanista Sync.
+Gym Sync überträgt deine Trainings aus Lanista und Technogym und deine Körpermessungen aus vicoach nach Health Connect. Dort sehen Google Fit, Fitbit, Samsung Health und andere Apps, was du im Studio trainiert hast. Du verbindest nur die Dienste, die du nutzt. Die App hieß früher Lanista Sync.
 
 AUTOMATISCH
 • Etwa alle sechs Stunden überträgt Gym Sync neue und geänderte Trainings, nur mit Netzverbindung
 • Auf Wunsch sofort per Knopfdruck
 • Änderungen und Löschungen in den Diensten werden übernommen
-• Steht ein Training in beiden Diensten, kommt es nur einmal an
+• Steht ein Training in Lanista und Technogym, kommt es nur einmal an
 
 KRAFT UND AUSDAUER
 • Krafttraining mit einem Abschnitt je Satz: Übung und Wiederholungen
 • Aus Lanista: dein Trainingstagebuch, Strecken und Körpergewicht
 • Aus Technogym: was die Geräte aufzeichnen, etwa Herzfrequenz, Leistung, Schrittfrequenz, Höhenmeter und Kalorien
 • Was Health Connect nicht abbilden kann, etwa das Gewicht je Satz, steht als Text in den Notizen
+
+KÖRPERMESSUNGEN AUS VICOACH
+• Gewicht, Körperfett, Körperwasser, fettfreie Masse, Herzfrequenz, Herzfrequenzvariabilität und Sauerstoffsättigung deiner mescan-Messungen gehen nach Health Connect
+• Jede Messung im Detail: Muskeln nach Körperbereich, Zusammensetzung, Verlauf über alle Messungen
+• Bewertungen und Empfehlungen stammen von vicoach und sind kein medizinischer Befund
 
 NACHVOLLZIEHBAR
 • Für jedes Training siehst du, was aus dem Dienst kam, wie es in Health Connect steht und was sich nicht übertragen ließ
@@ -24,9 +29,9 @@ OPTIONAL: KALORIEN FÜR LANISTA
 
 DATENSCHUTZ
 • Kein eigener Server, kein Konto beim Entwickler, keine Werbung, keine Analyse
-• Das Lanista-Passwort wird nicht gespeichert. Für Technogym speichert die App E-Mail und Passwort verschlüsselt auf dem Gerät, nachdem du zugestimmt hast, und löscht sie beim Trennen
-• Gym Sync schreibt nie in Lanista oder Technogym und ändert in Health Connect nur, was es selbst geschrieben hat
+• Die Passwörter für Lanista und vicoach werden nicht gespeichert. Für Technogym speichert die App E-Mail und Passwort verschlüsselt auf dem Gerät, nachdem du zugestimmt hast, und löscht sie beim Trennen
+• Gym Sync schreibt nie in Lanista, Technogym oder vicoach und ändert in Health Connect nur, was es selbst geschrieben hat
 
-Du brauchst ein Konto in einem Studio, das Lanista oder Technogym nutzt.
+Du brauchst ein Konto in einem Studio, das Lanista, Technogym oder cardioscan (vicoach) nutzt.
 
-Gym Sync ist ein inoffizielles, quelloffenes Projekt und weder mit Lanista noch mit Technogym verbunden. Es nutzt dieselben Schnittstellen wie deren Apps, und nur für deine eigenen Konten. Ändert ein Dienst seine App, kann die Übertragung ohne Vorwarnung ausfallen.
+Gym Sync ist ein inoffizielles, quelloffenes Projekt und weder mit Lanista noch mit Technogym oder vicoach verbunden. Es nutzt dieselben Schnittstellen wie deren Apps, und nur für deine eigenen Konten. Ändert ein Dienst seine App, kann die Übertragung ohne Vorwarnung ausfallen.

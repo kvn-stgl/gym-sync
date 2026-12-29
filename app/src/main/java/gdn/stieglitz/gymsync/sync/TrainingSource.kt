@@ -1,17 +1,27 @@
 package gdn.stieglitz.gymsync.sync
 
 import gdn.stieglitz.gymsync.data.LedgerDay
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.SourceId
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Device
+import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.reflect.KClass
@@ -34,6 +44,10 @@ interface TrainingSource {
     fun sessionId(key: String): String
     fun calorieId(key: String): String
     fun weightId(id: String): String
+    /** [type]: as in [BodyRecords]. Only for sources with [SourceSession.measurements] */
+    fun measurementId(type: String, id: String): String = error("$id has no body measurements")
+    /** What the body measurements are taken with */
+    val measuringDevice: Device get() = Device(type = Device.TYPE_SCALE)
 }
 
 /** One logged-in run against a service. */
@@ -44,7 +58,30 @@ interface SourceSession {
     suspend fun overview(start: LocalDate, end: LocalDate): SourceOverview
     suspend fun fetch(item: OverviewItem): RawWorkout
     suspend fun weights(): List<SourceWeight>
+
+    /**
+     * All body measurements of the user, however old, or null if the service has none to offer.
+     * What is missing here is deleted from Health Connect, so throw if the list is incomplete.
+     */
+    suspend fun measurements(): List<MeasurementItem>? = null
+
+    /**
+     * The values of one measurement; [LedgerMeasurement.status] and the like are up to the engine.
+     * @throws MeasurementLockedException if the service holds it back
+     * @throws IllegalStateException if it cannot be read; the others go on
+     * @throws MeasurementUnavailableException if the server failed on this one; the others go on, unless it keeps failing
+     */
+    suspend fun measurement(item: MeasurementItem, zone: ZoneId, now: Long): LedgerMeasurement = error("No body measurements")
 }
+
+/** @property signature changes whenever the measurement changes; the values are only fetched then */
+data class MeasurementItem(val id: String, val time: Instant, val signature: String)
+
+/** The service does not hand out this measurement, for example until it is paid for. Not worked around, only shown. */
+class MeasurementLockedException : Exception("Measurement is locked by the service")
+
+/** The server failed on this measurement. It may be the only one with a problem, so it must not hold up the others. */
+class MeasurementUnavailableException(message: String?) : IOException(message)
 
 /**
  * What the service lists for the requested period.
@@ -84,7 +121,7 @@ data class MappedWorkout(
 )
 
 /**
- * Record types a workout can bring besides its session and distances. The names are stored in the
+ * Record types a workout can bring besides its session and distances, and those of a body measurement. The names are stored in the
  * sync state to find the records again: never rename or remove one.
  */
 object ExtraRecords {
@@ -98,6 +135,12 @@ object ExtraRecords {
         "pedaling" to CyclingPedalingCadenceRecord::class,
         "elevation" to ElevationGainedRecord::class,
         "floors" to FloorsClimbedRecord::class,
+        "weight" to WeightRecord::class,
+        "bodyFat" to BodyFatRecord::class,
+        "bodyWater" to BodyWaterMassRecord::class,
+        "leanMass" to LeanBodyMassRecord::class,
+        "hrv" to HeartRateVariabilityRmssdRecord::class,
+        "oxygen" to OxygenSaturationRecord::class,
     )
 
     fun ref(r: Record): String =

@@ -43,9 +43,21 @@ data class SyncState(
     val leftOut: Map<String, Set<String>> = emptyMap(),
     /** Workout key -> fingerprint, for workouts not written because another service has them too. Never also in [days]. */
     val held: Map<String, String> = emptyMap(),
+    /** Measurement ID of the source -> what was written of it */
+    val measurements: Map<String, MeasurementState> = emptyMap(),
 ) {
     fun dayOf(key: String): String = dates[key] ?: key
 }
+
+@Serializable
+data class MeasurementState(
+    /** From the list of the source; the values are only fetched again when it changes */
+    val signature: String,
+    /** Records in Health Connect, as "type:clientRecordId" (see ExtraRecords) */
+    val records: List<String> = emptyList(),
+    /** Types left out for lack of permission (names in ExtraRecords) */
+    val leftOut: Set<String> = emptySet(),
+)
 
 @Serializable
 data class SyncReport(
@@ -80,7 +92,12 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class Appearance(val mode: ThemeMode = ThemeMode.SYSTEM, val dynamicColor: Boolean = false)
 
 @Serializable
-enum class SyncOutcome { SUCCESS, HC_UNAVAILABLE, PERMISSIONS_MISSING, NOT_LOGGED_IN, AUTH_EXPIRED, MFA_REQUIRED, NETWORK_ERROR, ERROR }
+enum class SyncOutcome { SUCCESS, HC_UNAVAILABLE, PERMISSIONS_MISSING, NOT_LOGGED_IN, AUTH_EXPIRED, MFA_REQUIRED, NETWORK_ERROR, ERROR,
+    /** The service refuses access to the data, although the login is valid */
+    ACCESS_RESTRICTED,
+    /** The service no longer accepts this version of the app */
+    CLIENT_OUTDATED,
+}
 
 @Serializable
 data class SyncCounts(
@@ -90,11 +107,22 @@ data class SyncCounts(
     val weightsWritten: Int,
     val weightsDeleted: Int,
     val daysSkipped: Int,
+    val measurementsWritten: Int = 0,
+    val measurementsDeleted: Int = 0,
+    val measurementsUnchanged: Int = 0,
+    /** Could not be read; tried again on the next run */
+    val measurementsSkipped: Int = 0,
+    /** Locked by the service, for example until they are paid for */
+    val measurementsLocked: Int = 0,
 )
 
-class AppStore(private val context: Context, val ledgerStore: LedgerStore) : SyncStorage {
+class AppStore(
+    private val context: Context,
+    val ledgerStore: LedgerStore,
+    /** Replaced in tests, which have no Android Keystore */
+    private val cipher: TokenCipher = KeystoreCipher(),
+) : SyncStorage {
     private val ds get() = context.dataStore
-    private val cipher = TokenCipher()
 
     val services: Flow<Map<SourceId, ServiceState>> = ds.data.map { p ->
         SourceId.entries.associateWith {
@@ -175,10 +203,31 @@ class AppStore(private val context: Context, val ledgerStore: LedgerStore) : Syn
         ds.edit { it[tokenKey(source)] = cipher.encrypt(token); it.remove(loginNeededKey(source)) }
     }
 
+    /**
+     * Only if exactly [old] is still stored and the user is not disconnecting: in one step, so a login
+     * that is gone or was replaced in the meantime never comes back.
+     */
+    override suspend fun replaceToken(source: SourceId, old: String, new: String): Boolean {
+        val key = tokenKey(source)
+        var replaced = false
+        ds.edit { p ->
+            val enc = p[key]
+            replaced = enc != null && p[disconnectingKey(source)] != true && runCatching { cipher.decrypt(enc) }.getOrNull() == old
+            if (replaced) p[key] = cipher.encrypt(new)
+        }
+        return replaced
+    }
+
     /** The service rejected the login: drop it and remember to ask for a new one. The sync state stays. */
-    override suspend fun clearToken(source: SourceId) {
-        // Not if the user has disconnected the service in the meantime
-        ds.edit { if (tokenKey(source) in it) { it.remove(tokenKey(source)); it[loginNeededKey(source)] = true } }
+    override suspend fun clearToken(source: SourceId, only: String?) {
+        val key = tokenKey(source)
+        ds.edit { p ->
+            // Not if the user has disconnected the service or logged in anew in the meantime
+            val enc = p[key] ?: return@edit
+            if (only != null && runCatching { cipher.decrypt(enc) }.getOrNull() != only) return@edit
+            p.remove(key)
+            p[loginNeededKey(source)] = true
+        }
     }
 
     /** The user disconnected the service: drop the login, keep the sync state so no duplicates are written later. */
@@ -233,8 +282,14 @@ class AppStore(private val context: Context, val ledgerStore: LedgerStore) : Syn
     }
 }
 
+/** How logins are encrypted before they are stored. */
+interface TokenCipher {
+    fun encrypt(plain: String): String
+    fun decrypt(encoded: String): String
+}
+
 /** AES-256-GCM with a key in the Android Keystore (never leaves the device). */
-private class TokenCipher {
+private class KeystoreCipher : TokenCipher {
     private val alias = "lanista_token_key"
 
     private fun key(): SecretKey {
@@ -251,13 +306,13 @@ private class TokenCipher {
         }.generateKey()
     }
 
-    fun encrypt(plain: String): String {
+    override fun encrypt(plain: String): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val out = c.iv + c.doFinal(plain.toByteArray())
         return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    fun decrypt(encoded: String): String {
+    override fun decrypt(encoded: String): String {
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))

@@ -79,15 +79,24 @@ class DebugLog(private val file: File) : DebugSink {
     }
 }
 
-/** Redacts JWTs, bearer headers and password/token fields in log text. */
+/** Redacts JWTs, bearer headers, cookies, sessions and the fields that hold logins in log text. */
 object Redact {
     private val jwt = Regex("""eyJ[\w-]+\.[\w-]+\.[\w-]+""")
     private val bearer = Regex("""(?i)bearer\s+[^\s"',;]+""") // Technogym tokens contain | + / =
     // Whole JSON string including escapes (\" and \\); otherwise redaction would stop at the first \" in a password
-    private val secretField = Regex(""""(password|token)"\s*:\s*"(?:[^"\\]|\\.)*"""")
+    private val secretField = Regex("""(?i)"(password|token|user|cookie|set-cookie|koasess|koasesssig|koa:sess|koa:sess\.sig)"\s*:\s*"(?:[^"\\]|\\.)*"""")
+
+    // The whole rest of the line: a cookie header can hold any number of values
+    private val cookieHeader = Regex("""(?im)\b((?:set-)?cookie)(\s*[:=]\s*)[^\r\n]+""")
+    private val session = Regex("""(?i)\b(koasesssig|koasess|koa:sess\.sig|koa:sess)(\s*[:=]\s*)[^\s;,"']+""")
+    // vicoach answers with the token alone, as a JSON string
+    private val bareString = Regex("""^\s*"[^"\s]{16,}"\s*$""")
 
     fun text(s: String): String = s
+        .replace(bareString, "\"REDACTED\"")
         .replace(secretField) { "\"${it.groupValues[1]}\":\"REDACTED\"" }
+        .replace(cookieHeader) { "${it.groupValues[1]}${it.groupValues[2]}REDACTED" }
+        .replace(session) { "${it.groupValues[1]}${it.groupValues[2]}REDACTED" }
         .replace(bearer, "Bearer REDACTED")
         .replace(jwt, "REDACTED.JWT")
 }

@@ -181,7 +181,7 @@
     <!-- Settings -->
     <string name="period_hint">Wie weit zurück synchronisiert wird (automatisch alle 6 Stunden).</string>
     <string name="one_year">1 Jahr</string>
-    <string name="older_days_untouched">Ältere Tage in Health Connect bleiben unverändert.</string>
+    <string name="older_days_untouched">Ältere Tage in Health Connect bleiben unverändert. Körpermessungen werden immer vollständig abgeglichen.</string>
     <string name="hc_status">Status</string>
     <string name="hc_status_unavailable">Nicht verfügbar oder Update nötig</string>
     <string name="hc_status_ready">Bereit: Die nötigen Berechtigungen sind erteilt</string>
@@ -195,9 +195,9 @@
     <string name="dev_mode">Entwicklermodus</string>
     <string name="dev_mode_sub">Zeigt den Debug-Tab mit Anfragen, Antworten, Sync-Entscheidungen und Rohdaten.</string>
     <string name="section_about">Über</string>
-    <string name="about_text">%1$s nutzt die inoffiziellen Schnittstellen von Lanista und Technogym für deine eigenen Konten und ist mit keinem der beiden verbunden. Ändert einer davon seine App, kann der Sync ohne Vorwarnung ausfallen.</string>
+    <string name="about_text">%1$s nutzt die inoffiziellen Schnittstellen von Lanista, Technogym und vicoach für deine eigenen Konten und ist mit keinem von ihnen verbunden. Ändert einer davon seine App, kann der Sync ohne Vorwarnung ausfallen.</string>
     <string name="rewrite_confirm_title">Zeitraum neu schreiben?</string>
-    <string name="rewrite_confirm_text">Alle Trainings der letzten %1$s werden erneut aus den verbundenen Diensten gelesen und in Health Connect ersetzt. Das braucht mehr Anfragen als ein normaler Sync.</string>
+    <string name="rewrite_confirm_text">Alle Trainings der letzten %1$s und alle Körpermessungen werden erneut aus den verbundenen Diensten gelesen und in Health Connect ersetzt. Das braucht mehr Anfragen als ein normaler Sync.</string>
     <string name="rewrite_confirm">Neu schreiben</string>
     <string name="estimate_calories">Kalorien schätzen</string>
     <string name="estimate_calories_sub">Schreibt geschätzte aktive Kalorien je Lanista-Trainingstag nach Health Connect. Technogym liefert eigene Werte.</string>
@@ -251,7 +251,7 @@
 
     <!-- Privacy notice shown by Health Connect -->
     <string name="privacy_title">Datenschutz</string>
-    <string name="privacy_text">%1$s überträgt deine eigenen Trainings und, aus Lanista, Gewichtswerte aus den Diensten, die du verbindest, nach Health Connect. Aus Health Connect liest die App nur dein Körpergewicht, um es anzuzeigen und, wenn du es einschaltest, Kalorien zu schätzen. Es werden keine Daten an Dritte gesendet; Gegenstellen sind nur die Dienste, bei denen du dich selbst anmeldest: Lanista (mobile.lanista-training.com) und Technogym (core.mywellness.com, services.mywellness.com).</string>
+    <string name="privacy_text">%1$s überträgt deine eigenen Trainings, Gewichtswerte und Körpermessungen aus den Diensten, die du verbindest, nach Health Connect. Von Körpermessungen aus vicoach speichert sie zur Anzeige auch Werte, die Health Connect nicht aufnehmen kann, und Texte von vicoach, nur auf diesem Gerät. Aus Health Connect liest die App nur dein Körpergewicht, um es anzuzeigen und, wenn du es einschaltest, Kalorien zu schätzen. Es werden keine Daten an Dritte gesendet; Gegenstellen sind nur die Dienste, bei denen du dich selbst anmeldest: Lanista (mobile.lanista-training.com), Technogym (core.mywellness.com, services.mywellness.com) und vicoach (vicoach.io, auth.vicoach.io, api.vicoach.io, result-api.vicoach.io).</string>
 
     <!-- Appearance -->
     <string name="section_appearance">Darstellung</string>
@@ -276,6 +276,7 @@
     <string name="onboarding_hc_granted">Berechtigungen erteilt</string>
     <string name="onboarding_ready_title">Alles bereit</string>
     <string name="onboarding_ready_text">Der erste Sync überträgt deine letzten Trainings. Danach hält die App Health Connect selbst aktuell, etwa alle sechs Stunden.</string>
+    <string name="onboarding_ready_text_body">Der erste Sync überträgt alle deine Körpermessungen. Danach hält die App Health Connect selbst aktuell, etwa alle sechs Stunden.</string>
     <string name="onboarding_skip">Einrichtung überspringen</string>
     <string name="onboarding_next">Weiter</string>
     <string name="onboarding_first_sync">Ersten Sync starten</string>
@@ -303,10 +304,10 @@
     <string name="seg_not_recorded">Typ nicht gespeichert (ältere Version)</string>
 
     <!-- Services -->
-    <string name="service_disconnecting">Wird getrennt, Trainings werden gelöscht</string>
+    <string name="service_disconnecting">Wird getrennt, Daten werden gelöscht</string>
     <string name="onboarding_hc_partial">Einige Datenarten sind noch nicht erlaubt. Der Rest wird ohne sie übertragen.</string>
     <string name="status_partial">Teilweise synchron</string>
-    <string name="connect_first">Wo trainierst du?</string>
+    <string name="connect_first">Was möchtest du verbinden?</string>
     <string name="connect">Verbinden</string>
     <string name="connect_service">%1$s verbinden</string>
     <string name="section_services">Verbundene Dienste</string>
@@ -319,7 +320,7 @@
     <string name="service_login_needed">Anmeldung abgelaufen</string>
     <string name="service_action_needed">Anmelden</string>
     <string name="service_login_needed_title">Neu bei %1$s anmelden</string>
-    <string name="service_login_needed_text">%1$s akzeptiert die gespeicherte Anmeldung nicht mehr. Neue Trainings werden erst wieder übertragen, wenn du dich neu anmeldest.</string>
+    <string name="service_login_needed_text">%1$s akzeptiert die gespeicherte Anmeldung nicht mehr. Bis du dich neu anmeldest, wird nichts Neues übertragen.</string>
     <string name="login_again">Neu anmelden</string>
     <string name="last_sync">Letzter Sync</string>
     <string name="service_data_title">Was übertragen wird</string>
@@ -331,9 +332,9 @@
     <string name="disconnect_keep">Behalten</string>
     <string name="disconnect_delete">Auch löschen</string>
     <string name="disconnect_failed_title">Nicht getrennt</string>
-    <string name="disconnect_failed_text">Die Trainings aus %1$s konnten nicht aus Health Connect gelöscht werden. Prüfe dort die Berechtigungen und versuche es erneut.</string>
+    <string name="disconnect_failed_text">Die Daten aus %1$s konnten nicht aus Health Connect gelöscht werden. Prüfe dort die Berechtigungen und versuche es erneut.</string>
     <string name="no_service_title">Noch kein Dienst verbunden</string>
-    <string name="no_service_text">Verbinde mindestens einen Dienst, damit deine Trainings übertragen werden.</string>
+    <string name="no_service_text">Verbinde mindestens einen Dienst, damit deine Trainings oder Körpermessungen übertragen werden.</string>
     <string name="keep_login">Mein Passwort auf diesem Gerät speichern</string>
     <string name="keep_login_sub">Eine Anmeldung bei %1$s gilt nur eine Stunde. Für den automatischen Sync muss sich die App jedes Mal neu anmelden.</string>
     <string name="login_privacy_stored">E-Mail und Passwort werden verschlüsselt auf diesem Gerät gespeichert und nur an %1$s gesendet. Beim Trennen werden sie gelöscht.</string>
@@ -409,4 +410,148 @@
     <string name="chart_description">Graph: %1$s über %2$s</string>
     <string name="chart_highest">höchster Wert %1$s bei %2$s</string>
     <string name="chart_lowest">niedrigster Wert %1$s</string>
+
+    <!-- Body measurements: list -->
+    <string name="tab_body">Körper</string>
+    <string name="body_empty">Noch keine Messungen. Nach dem nächsten Sync erscheinen sie hier.</string>
+    <string name="body_latest">Letzte Messung</string>
+    <string name="body_title">Körpermessung</string>
+    <string name="body_measurements">Körpermessungen</string>
+    <string name="back">Zurück</string>
+
+    <!-- Body measurements: values -->
+    <string name="body_weight">Gewicht</string>
+    <string name="body_fat">Körperfett</string>
+    <string name="body_muscle">Muskelmasse</string>
+    <string name="body_water">Körperwasser</string>
+    <string name="body_lean_mass">Fettfreie Masse</string>
+    <string name="body_hrv">Herzfrequenzvariabilität</string>
+    <string name="body_oxygen">Sauerstoffsättigung</string>
+    <string name="body_visceral_fat">Viszeralfett</string>
+    <string name="body_cell_fitness">Zellfitness</string>
+    <string name="body_no_previous">Erste Messung, noch kein Vergleich möglich</string>
+    <string name="body_compared_with">Veränderung seit %1$s</string>
+    <string name="body_not_measured">nicht gemessen</string>
+    <string name="body_unchanged">unverändert</string>
+    <string name="body_in_hc">In Health Connect: %1$s</string>
+    <string name="body_to_hc">Für Health Connect: %1$s</string>
+    <string name="body_not_in_hc">Von dieser Messung steht nichts in Health Connect.</string>
+
+    <!-- Body measurements: rating -->
+    <string name="rating_step">Stufe\u00a0%1$d\u00a0von\u00a0%2$d</string>
+    <string name="rating_step_by">%1$s, Bewertung von %2$s (höher ist günstiger)</string>
+    <string name="rating_step_by_tap">Bewertung von %1$s (höher ist günstiger). Tippe auf den Balken, um die Werte der anderen Stufen zu sehen.</string>
+    <string name="range_own">%1$s (dein Wert)</string>
+    <string name="range_between">%1$s bis %2$s</string>
+    <string name="range_above">über %1$s</string>
+    <string name="range_below">unter %1$s</string>
+    <string name="what_it_means">Was bedeutet das? %1$s</string>
+    <string name="visceral_fat_text">Fett tief im Bauch, rund um Organe wie Leber und Darm, von außen nicht zu sehen. Etwas davon ist normal. Viel davon erhöht das Risiko für Bluthochdruck, Herzkrankheiten und Typ-2-Diabetes. Es spricht gut auf Bewegung und Ernährung an. Der Wert ist eine Schätzung von %1$s und kein medizinischer Befund: Die Entwicklung sagt mehr als eine einzelne Zahl.</string>
+    <string name="cell_fitness_text">Ein Winkel in Grad, gemessen mit schwachem Strom durch den Körper. Wie %1$s ihn berechnet, ist nicht bekannt; wahrscheinlich ist es der sogenannte Phasenwinkel. Er spiegelt wider, wie viele Zellen der Körper hat, wie intakt ihre Hüllen sind und wie sich das Wasser innerhalb und außerhalb verteilt. Ein höherer Wert geht meist mit mehr Muskeln und gut versorgten Zellen einher. Er sinkt mit dem Alter und unterscheidet sich zwischen Frauen und Männern, vergleiche ihn deshalb mit deinen eigenen früheren Werten. Er ist kein medizinischer Befund.</string>
+    <string name="rating_by">Bewertung von %1$s. Eine höhere Stufe gilt dort als günstiger.</string>
+    <string name="rating_level">Stufe %1$d</string>
+    <string name="percentage_points">Prozentpunkte</string>
+
+    <!-- Body measurements: body picture -->
+    <string name="muscles_title">Muskeln nach Bereich</string>
+    <string name="muscles_hint">Von vorn gesehen.</string>
+    <string name="region_hint">Tippe auf einen Bereich, seine Zahl oder eine Zeile der Liste für Details.</string>
+    <string name="share_in_kg">%1$s kg von %2$s kg Körpergewicht</string>
+    <string name="part_left_arm">Linker Arm</string>
+    <string name="part_right_arm">Rechter Arm</string>
+    <string name="part_trunk">Rumpf</string>
+    <string name="part_left_leg">Linkes Bein</string>
+    <string name="part_right_leg">Rechtes Bein</string>
+    <string name="side_left">Links</string>
+    <string name="side_right">Rechts</string>
+    <string name="figure_description">Muskelmasse nach Bereich, von vorn gesehen: %1$s</string>
+    <string name="part_share">%1$s der Muskelmasse</string>
+    <string name="part_change">%1$s seit %2$s</string>
+    <string name="compare_arms">Arme</string>
+    <string name="compare_legs">Beine</string>
+
+    <!-- Body measurements: composition, water -->
+    <string name="composition_title">Zusammensetzung</string>
+    <string name="composition_text">Anteile am Körpergewicht. Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln. Tippe auf den Balken oder eine Zeile, um zu sehen, was zusammengehört.</string>
+    <string name="composition_incomplete">Einige Anteile fehlen, deshalb hat der Balken eine Lücke.</string>
+    <string name="tissue_water">Wasser</string>
+    <string name="tissue_muscle_protein">Muskelprotein</string>
+    <string name="tissue_passive">Passives Körpergewebe</string>
+    <string name="tissue_essential_fat">Essenzielles Fett</string>
+    <string name="tissue_fat_reserve">Fettreserve</string>
+    <string name="tissue_excess_fat">Überschüssiges Fett</string>
+    <string name="water_title">Wasserverteilung</string>
+    <string name="water_inside">In den Zellen</string>
+    <string name="water_outside">Außerhalb der Zellen</string>
+    <string name="water_balance">Wasserbalance</string>
+
+    <!-- Body measurements: heart -->
+    <string name="heart_title">Herz</string>
+    <string name="hrv_normal">Normalbereich laut %1$s: %2$s bis %3$s ms</string>
+
+    <!-- Body measurements: history -->
+    <string name="history_title">Verlauf</string>
+    <string name="history_description">%1$s im Verlauf: %2$s</string>
+    <string name="history_hint">Tippe auf einen Punkt für den Wert.</string>
+
+    <!-- Body measurements: estimates of the provider, closed at first -->
+    <string name="years">Jahre</string>
+    <string name="estimate_by">Einschätzung von %1$s</string>
+    <string name="bio_age_title">Biologisches Alter</string>
+    <string name="bio_age_note">Von %1$s berechnet. Wie der Wert entsteht, ist nicht bekannt. Er ist kein medizinischer Befund.</string>
+    <string name="zones_title">Trainingsbereiche</string>
+    <string name="zones_note">Geschätzte Herzfrequenzbereiche von %1$s, Stand %2$s. Sie ersetzen keine Leistungsdiagnostik.</string>
+    <string name="zone_regenerative">Regenerativ</string>
+    <string name="zone_basic_extensive">Grundlage extensiv</string>
+    <string name="zone_basic_intensive">Grundlage intensiv</string>
+    <string name="zone_development">Entwicklung</string>
+    <string name="zone_peak">Spitze</string>
+    <string name="zone_range">%1$s bis %2$s S/min</string>
+    <string name="zone_not_recommended">Von %1$s nicht empfohlen</string>
+    <string name="bpm">%1$s S/min</string>
+    <string name="advice_title">Empfehlungen</string>
+    <string name="advice_note">Automatisch erstellte Texte von %1$s zur Messung vom %2$s. Sie können veraltet sein und ersetzen keine ärztliche Beratung.</string>
+    <plurals name="old_months">
+        <item quantity="one">Diese Messung ist %d Monat alt.</item>
+        <item quantity="other">Diese Messung ist %d Monate alt.</item>
+    </plurals>
+    <plurals name="old_years">
+        <item quantity="one">Diese Messung ist mehr als %d Jahr alt.</item>
+        <item quantity="other">Diese Messung ist mehr als %d Jahre alt.</item>
+    </plurals>
+
+    <!-- vicoach -->
+    <string name="service_data_vicoach">Aus mescan-Körpermessungen: Gewicht, Körperfett, Körperwasser, fettfreie Masse, Herzfrequenz, Herzfrequenzvariabilität und Sauerstoffsättigung. Die übrigen Werte zeigt die App nur an.</string>
+    <string name="onboarding_vicoach_text">Dann verbinde dein Konto, und deine mescan-Körpermessungen werden übertragen und in der App angezeigt.</string>
+    <string name="onboarding_hc_text_body">Die App schreibt die Werte deiner Körpermessungen, zum Beispiel Gewicht, Körperfett und Herzfrequenz. Lesen will sie nur dein Körpergewicht, und nur wenn du es erlaubst.</string>
+    <string name="unofficial_hint">Diese Anbindung ist inoffiziell: Sie wird von %1$s weder angeboten noch unterstützt und kann jederzeit ausfallen.</string>
+    <string name="disconnect_text_body">Die gespeicherte Anmeldung und die in der App angezeigten Messungen werden gelöscht, und aus %1$s wird nichts mehr übertragen. Was soll mit den Werten passieren, die schon in Health Connect stehen?</string>
+    <string name="login_no_session">%1$s hat die Anmeldung nicht abgeschlossen. Prüfe E-Mail und Passwort und ob du dich in der %1$s-App anmelden kannst.</string>
+    <string name="error_restricted">%1$s schränkt den Zugriff auf dein Konto gerade ein. Prüfe das in der %1$s-App.</string>
+    <string name="error_client_outdated">%1$s akzeptiert diese Version der App nicht mehr. Prüfe, ob es ein Update gibt.</string>
+    <plurals name="measurements_count">
+        <item quantity="one">%d Körpermessung</item>
+        <item quantity="other">%d Körpermessungen</item>
+    </plurals>
+    <plurals name="report_measurements_written">
+        <item quantity="one">%d Körpermessung geschrieben</item>
+        <item quantity="other">%d Körpermessungen geschrieben</item>
+    </plurals>
+    <plurals name="report_measurements_deleted">
+        <item quantity="one">%d Körpermessung gelöscht</item>
+        <item quantity="other">%d Körpermessungen gelöscht</item>
+    </plurals>
+    <plurals name="report_measurements_unchanged">
+        <item quantity="one">%d Körpermessung unverändert</item>
+        <item quantity="other">%d Körpermessungen unverändert</item>
+    </plurals>
+    <plurals name="report_measurements_skipped">
+        <item quantity="one">%d Körpermessung nicht lesbar</item>
+        <item quantity="other">%d Körpermessungen nicht lesbar</item>
+    </plurals>
+    <plurals name="report_measurements_locked">
+        <item quantity="one">%d Körpermessung vom Dienst gesperrt</item>
+        <item quantity="other">%d Körpermessungen vom Dienst gesperrt</item>
+    </plurals>
+    <string name="preview_result_body">Gefunden: %1$s, %2$s und %3$s (%4$s).</string>
 </resources>

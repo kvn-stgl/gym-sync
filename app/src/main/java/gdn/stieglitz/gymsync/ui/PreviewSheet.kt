@@ -61,6 +61,7 @@ fun PreviewContent(preview: PreviewState, debugMode: Boolean, onRun: () -> Unit,
         item(key = "header") { PreviewHeader(preview, onRun, onClear) }
         workouts(ledger.days.values, inSheet = true) { selected = it.id }
         weights(ledger.weights.values, inSheet = true)
+        measurements(ledger.measurementsByTime())
     }
     selected?.let { ledger.days[it] }?.let { DayDetailSheet(it, debugMode) { selected = null } }
 }
@@ -85,12 +86,14 @@ private fun PreviewHeader(preview: PreviewState, onRun: () -> Unit, onClear: () 
                 }
                 is PreviewState.Error -> Text(errorText(preview.error, preview.source), color = MaterialTheme.colorScheme.error)
                 is PreviewState.Ready -> Text(
-                    stringResource(
-                        R.string.preview_result,
-                        pluralStringResource(R.plurals.training_days_count, preview.ledger.days.size, preview.ledger.days.size),
-                        pluralStringResource(R.plurals.weight_values_count, preview.ledger.weights.size, preview.ledger.weights.size),
-                        pluralStringResource(R.plurals.requests_count, preview.requests, preview.requests),
-                    ),
+                    run {
+                        val days = pluralStringResource(R.plurals.training_days_count, preview.ledger.days.size, preview.ledger.days.size)
+                        val weights = pluralStringResource(R.plurals.weight_values_count, preview.ledger.weights.size, preview.ledger.weights.size)
+                        val requests = pluralStringResource(R.plurals.requests_count, preview.requests, preview.requests)
+                        val body = preview.ledger.measurements.size
+                        if (body == 0) stringResource(R.string.preview_result, days, weights, requests)
+                        else stringResource(R.string.preview_result_body, days, weights, pluralStringResource(R.plurals.measurements_count, body, body), requests)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 PreviewState.None -> Unit

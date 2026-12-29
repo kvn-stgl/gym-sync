@@ -80,6 +80,8 @@ data class SettingsUi(
     val versionName: String,
     /** Wallpaper colours exist from Android 12 */
     val dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    /** At least one service can be synced; [permissionsOk] is about all of them */
+    val canSync: Boolean = permissionsOk,
 )
 
 data class CaloriesUi(
@@ -114,6 +116,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
+    val canSync by vm.canSync.collectAsStateWithLifecycle()
     val running by vm.syncRunning.collectAsStateWithLifecycle()
     val appearance = vm.appearance.collectAsStateWithLifecycle().value ?: Appearance()
     val caloriesOn by vm.estimateCalories.collectAsStateWithLifecycle()
@@ -151,7 +154,7 @@ fun SettingsScreen(vm: MainViewModel) {
     SettingsContent(
         SettingsUi(
             services, windowDays, availability, permissionsOk, running, appearance, debugMode,
-            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version,
+            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync,
         ),
         SettingsActions(
             onWindow = vm::setWindow,
@@ -230,7 +233,7 @@ fun SettingsContent(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
             SettingsRow(Icons.Filled.Search, stringResource(R.string.preview), stringResource(R.string.preview_sub),
                 enabled = ui.services.connected().isNotEmpty(), onClick = actions.onPreview)
             SettingsRow(Icons.Filled.Refresh, stringResource(R.string.rewrite), stringResource(R.string.rewrite_sub),
-                enabled = ui.permissionsOk && ui.services.connected().isNotEmpty() && !ui.running) { confirmRewrite = true }
+                enabled = ui.canSync && ui.services.connected().isNotEmpty() && !ui.running) { confirmRewrite = true }
         }
 
         // ---- Health Connect ----

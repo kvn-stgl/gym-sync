@@ -113,3 +113,25 @@ One visit becomes one or more sessions in a row. Each cardio machine is its own 
 - **Permissions:** every type besides session and distance is optional. Without write permission it is left out, and added once the permission is there.
 - **No calorie estimate:** the machines report their own.
 - **Workouts the server cannot deliver** are skipped and tried again on the next run. If only the log of a cardio machine fails, the workout is written without it and completed on a later run (tried for 7 days).
+
+# Mapping vicoach → Health Connect
+
+Implemented in `sync/VicoachMapper.kt` (answer to measurement) and `sync/BodyRecords.kt` (measurement to records), both pure and tested in `VicoachTest`. Source data model: [API-VICOACH.md](API-VICOACH.md).
+
+| vicoach | Health Connect | `clientRecordId` |
+|---|---|---|
+| weight | `WeightRecord` | `vicoach-weight-<ID>` |
+| body fat (%) | `BodyFatRecord` | `vicoach-bodyfat-<ID>` |
+| body water (kg) | `BodyWaterMassRecord` | `vicoach-water-<ID>` |
+| fat-free mass (%) × weight | `LeanBodyMassRecord` | `vicoach-leanmass-<ID>` |
+| heart rate variability (RMSSD) | `HeartRateVariabilityRmssdRecord` | `vicoach-hrv-<ID>` |
+| heart rate of the ECG | `HeartRateRecord` with one sample | `vicoach-heartrate-<ID>` |
+| oxygen saturation | `OxygenSaturationRecord` | `vicoach-spo2-<ID>` |
+
+- **All measurements, whatever their age.** The sync period in the settings is only for trainings, because years can lie between two measurements.
+- **Time:** the time of the measurement. vicoach names no time zone, so the app uses the one of the phone (assumption).
+- **Units:** a value in another unit than expected is left out, as is one that is missing, implausible or outside the limits of Health Connect. Nothing is ever written as 0.
+- **Permissions:** every type is optional. Without write permission a value is only shown in the app, and added once the permission is there.
+- **No Health Connect type:** muscle mass and its distribution, visceral fat, water inside and outside the cells, cell fitness, biological age, training zones and recommendations. The app keeps and shows them. Muscle mass is not fat-free mass and the heart rate is not a resting heart rate, so neither is written as such.
+- **Deleted at vicoach:** the measurement is deleted from the app and from Health Connect too, also when another account is connected later. An incomplete list is an error and deletes nothing. A locked or unreadable measurement is skipped, and what was written before stays.
+- **Weight from two services:** if Lanista has a weight as well, both are written, each with its own time.

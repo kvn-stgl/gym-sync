@@ -61,7 +61,7 @@ class OldAppTest {
                 GymSyncTheme {
                     OnboardingContent(HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true,
                         services = SourceId.entries.associateWith { ServiceState.CONNECTED },
-                        onConnect = {}, onGrantPermissions = {}, onFinish = { finished += it }, initialPage = 4, oldApp = true)
+                        onConnect = {}, onGrantPermissions = {}, onFinish = { finished += it }, initialPage = 5, oldApp = true)
                 }
             }
         }

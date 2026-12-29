@@ -122,6 +122,7 @@ fun OnboardingContent(
                         stringResource(when (page.source) {
                             SourceId.LANISTA -> R.string.onboarding_lanista_text
                             SourceId.TECHNOGYM -> R.string.onboarding_technogym_text
+                            SourceId.VICOACH -> R.string.onboarding_vicoach_text
                         }),
                         art = { ServiceBadge(page.source, 120.dp) },
                     ) {
@@ -130,7 +131,11 @@ fun OnboardingContent(
                     }
                 }
                 Page.HealthConnect -> GuidePage(stringResource(R.string.onboarding_hc_title),
-                    stringResource(if (SourceId.TECHNOGYM in connected) R.string.onboarding_hc_text_technogym else R.string.onboarding_hc_text),
+                    stringResource(when {
+                        SourceId.TECHNOGYM in connected -> R.string.onboarding_hc_text_technogym
+                        connected == setOf(SourceId.VICOACH) -> R.string.onboarding_hc_text_body
+                        else -> R.string.onboarding_hc_text
+                    }),
                     art = { Art(R.drawable.avd_health, active, loop = true) }) {
                     HealthConnectStep(availability, permissionsOk, permissionsMissing, onGrantPermissions)
                 }
@@ -138,7 +143,8 @@ fun OnboardingContent(
                     art = { Art(R.drawable.avd_error, active, loop = false) }) { OldAppStepsButton() }
                 else if (connected.isEmpty()) GuidePage(stringResource(R.string.no_service_title),
                     stringResource(R.string.onboarding_no_service_text), art = { Art(R.drawable.avd_empty, active, loop = true) })
-                else GuidePage(stringResource(R.string.onboarding_ready_title), stringResource(R.string.onboarding_ready_text),
+                else GuidePage(stringResource(R.string.onboarding_ready_title), stringResource(
+                    if (connected.any { it.hasTrainings }) R.string.onboarding_ready_text else R.string.onboarding_ready_text_body),
                     art = { Art(R.drawable.avd_success, active, loop = false) }) {
                     connected.forEach { Done(stringResource(R.string.onboarding_service_connected, stringResource(it.nameRes))) }
                 }
