@@ -58,7 +58,7 @@ import gdn.stieglitz.gymsync.ui.theme.spacing
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmall.hyphenated(),
         color = MaterialTheme.colorScheme.primary,
         // A heading for TalkBack, so users can jump from section to section
         modifier = modifier.padding(top = MaterialTheme.spacing.sm, bottom = MaterialTheme.spacing.xs).semantics { heading() },

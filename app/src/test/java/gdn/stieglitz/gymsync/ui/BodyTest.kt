@@ -3,6 +3,7 @@ package gdn.stieglitz.gymsync.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,6 +28,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import gdn.stieglitz.gymsync.data.BodyPart
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.Rating
+import gdn.stieglitz.gymsync.data.StepRange
+import gdn.stieglitz.gymsync.data.ThemeMode
 import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.data.ZoneKind
 import gdn.stieglitz.gymsync.ui.theme.GymSyncTheme
@@ -105,8 +108,8 @@ class BodyTest {
     fun `a region that was not measured says so and is never 0`() {
         show(m.copy(muscleParts = m.muscleParts - BodyPart.LEFT_LEG))
         compose.onNode(hasText("Left leg") and hasText("not measured")).assertExists()
-        compose.onNodeWithText("Legs").assertDoesNotExist()
-        compose.onNodeWithText("Arms").assertExists()
+        compose.onNodeWithText("Muscle mass of the legs", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Muscle mass of the arms: right and left (5 kg)").assertExists()
         compose.onAllNodesWithText("0 kg", substring = false).assertCountEquals(0)
     }
 
@@ -226,7 +229,45 @@ class BodyTest {
         assertNull("the gap of an incomplete bar", segmentAt(bar, 0.95f, 0.1f))
     }
 
+    @Test
+    fun `above a bar stands what it is a share of, or the part that is chosen`() {
+        compose.setContent { GymSyncTheme { Column { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) } } }
+        compose.onNodeWithText("Share of the body weight (79.6 kg)").assertExists()
+        tapBar("composition", 0.99f, scroll = false)
+        compose.onNodeWithText("Excess fat 4.4 %").assertExists()
+        line("Fat mass").performClick()
+        compose.onNodeWithText("Fat mass 18.4 %").assertExists()
+        line("Fat mass").performClick()
+        compose.onNodeWithText("Share of the body weight (79.6 kg)").assertExists()
+    }
+
+    @Test
+    fun `text on a data colour is readable`() {
+        val colors = mutableListOf<androidx.compose.ui.graphics.Color>()
+        compose.setContent {
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) GymSyncTheme(mode) {
+                TissueKind.entries.forEach { colors += gdn.stieglitz.gymsync.ui.theme.tissueColor(it) }
+                gdn.stieglitz.gymsync.ui.theme.pairColors().toList().forEach { colors += it }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(colors.size >= 16)
+        for (c in colors) {
+            val (light, dark) = listOf(c.luminance(), gdn.stieglitz.gymsync.ui.theme.onDataColor(c).luminance()).sortedDescending()
+            assertTrue("$c", (light + 0.05f) / (dark + 0.05f) >= 4.5f)
+        }
+    }
+
     // ---- Rating ----
+
+    @Test
+    fun `the limits between the levels follow the scale either way`() {
+        val up = listOf(StepRange(null, 2.0), StepRange(2.0, 2.7), StepRange(2.8, null))
+        assertEquals(listOf(2.0, 2.8), limits(up))
+        assertEquals("the same limits, from the other end", listOf(2.8, 2.0), limits(up.reversed()))
+        assertEquals("nothing is made up", listOf(null, null), limits(List(3) { StepRange(null, null) }))
+        assertEquals(emptyList<Double?>(), limits(emptyList()))
+    }
 
     @Test
     fun `the first and the highest level are shown, a value without level has no scale`() {
@@ -251,9 +292,9 @@ class BodyTest {
     }
 
     @Test
-    fun `visceral fat and cell fitness say what they mean after a tap`() {
+    fun `values that need it say what they mean after a tap`() {
         show()
-        for ((title, text) in listOf("Visceral fat" to "Fat deep in the belly", "Cell fitness" to "An angle in degrees")) {
+        for ((title, text) in listOf("Composition" to "Water is all the water", "Visceral fat" to "Fat deep in the belly", "Cell fitness" to "An angle in degrees")) {
             compose.onNodeWithText(text, substring = true).assertDoesNotExist()
             val button = compose.onNodeWithContentDescription("What does this mean? $title").performScrollTo()
             button.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()

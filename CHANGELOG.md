@@ -7,6 +7,12 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 ### Added
 
 - The composition of a body measurement is split into fat-free mass and fat mass, and the fat mass has its own card with its parts in kilograms and its rating. The next sync loads stored measurements again once for this.
+- Bars say what they show: a heading names the whole, the parts have their name and value written into them, and a part too narrow for that shows them above the bar after a tap.
+
+### Changed
+
+- Rating scales look different from bars with shares: thin, with your value above the marker, the limits between the levels below and the more favourable end named.
+- The composition uses blues for what is free of fat and warm tones for fat.
 
 ## [0.4.0] - 2026-12-29
 

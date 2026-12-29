@@ -445,7 +445,7 @@
     <!-- Body measurements: rating -->
     <string name="rating_step">Level\u00a0%1$d\u00a0of\u00a0%2$d</string>
     <string name="rating_step_by">%1$s, rated by %2$s (higher is better)</string>
-    <string name="rating_step_by_tap">Rated by %1$s (higher is better). Tap the bar for the values of the other levels.</string>
+    <string name="rating_step_by_tap">Rated by %1$s. Tap the scale for the values of the other levels.</string>
     <string name="range_own">%1$s (your value)</string>
     <string name="range_between">%1$s to %2$s</string>
     <string name="range_above">above %1$s</string>
@@ -454,6 +454,12 @@
     <string name="visceral_fat_text">Fat deep in the belly, around organs such as the liver and the intestines, so it cannot be seen from outside. Some of it is normal. A lot of it raises the risk of high blood pressure, heart disease and type 2 diabetes. It responds well to exercise and diet. The value is an estimate from %1$s and not a medical finding: how it develops says more than a single number.</string>
     <string name="cell_fitness_text">An angle in degrees, measured with a weak current through the body. %1$s does not say how it is calculated; it is probably what is called the phase angle. That one reflects how many cells the body has, how intact their membranes are, and how water is spread inside and outside them. A higher value usually goes with more muscle and well-supplied cells. It falls with age and differs between women and men, so compare it with your own earlier values. It is not a medical finding.</string>
     <string name="rating_by">Rated by %1$s. A higher level is the one it considers better.</string>
+    <string name="rating_worse">less favourable</string>
+    <string name="rating_better">more favourable</string>
+    <string name="whole_weight">Share of the body weight</string>
+    <string name="whole_fat">Share of the fat mass</string>
+    <string name="whole_water">Share of the body water</string>
+    <string name="whole_zones">Heart rate in bpm</string>
     <string name="rating_level">Level %1$d</string>
     <string name="percentage_points">percentage points</string>
 
@@ -472,12 +478,12 @@
     <string name="figure_description">Muscle mass by region, seen from the front: %1$s</string>
     <string name="part_share">%1$s of the muscle mass</string>
     <string name="part_change">%1$s since %2$s</string>
-    <string name="compare_arms">Arms</string>
-    <string name="compare_legs">Legs</string>
+    <string name="compare_arms">Muscle mass of the arms: right and left</string>
+    <string name="compare_legs">Muscle mass of the legs: right and left</string>
 
     <!-- Body measurements: composition, water -->
     <string name="composition_title">Composition</string>
-    <string name="composition_text">Shares of the body weight. Water is all the water of the body, not only that in the muscles. Tap the bar or a line to see what belongs together.</string>
+    <string name="composition_text">Water is all the water of the body, not only that in the muscles. Tap the bar or a line to see what belongs together.</string>
     <string name="composition_incomplete">Some shares are missing, so the bar has a gap.</string>
     <string name="fat_free_mass">Fat-free mass</string>
     <string name="fat_mass">Fat mass</string>

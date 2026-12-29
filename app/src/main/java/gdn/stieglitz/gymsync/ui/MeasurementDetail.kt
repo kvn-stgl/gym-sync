@@ -89,11 +89,11 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
         ) {
             Head(m, previous)
             if (m.muscleParts.isNotEmpty()) MusclesCard(m, previous, service)
-            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) }
+            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, about = stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) }
             if (m.fatMass != null || m.fatParts.isNotEmpty()) DetailCard(R.string.fat_mass) {
                 m.fatMass?.let { Text("${Fmt.num1(it.value)} kg", style = MaterialTheme.typography.headlineSmall) }
                 if (m.fatParts.isNotEmpty()) FatBar(m.fatParts)
-                m.fatMass?.rating?.let { RatingScale(it, service, "kg") }
+                m.fatMass?.let { fat -> fat.rating?.let { RatingScale(it, service, "kg", value = "${Fmt.num1(fat.value)} kg") } }
             }
             m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, R.string.visceral_fat_text, it, Fmt.num(it.value), "kg", service) }
             WaterCard(m, service)
@@ -110,15 +110,31 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
     }
 }
 
+/** @param about what the content means, behind an info button and closed at first, so the card stays small */
 @Composable
-private fun DetailCard(@StringRes title: Int, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun DetailCard(@StringRes title: Int, text: String? = null, about: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val spacing = MaterialTheme.spacing
     SectionCard {
         Column(Modifier.fillMaxWidth().padding(horizontal = spacing.lg).padding(bottom = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            SectionTitle(stringResource(title))
+            if (about == null) SectionTitle(stringResource(title)) else Explained(title, about)
             if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
+    }
+}
+
+@Composable
+private fun Explained(@StringRes title: Int, about: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val state = stringResource(if (open) R.string.state_expanded else R.string.state_collapsed)
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(title), Modifier.weight(1f))
+            IconButton(onClick = { open = !open }, Modifier.semantics { stateDescription = state }) {
+                Icon(Icons.Outlined.Info, stringResource(R.string.what_it_means, stringResource(title)), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        AnimatedVisibility(open) { Text(about, Modifier.padding(bottom = MaterialTheme.spacing.sm), style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -321,39 +337,22 @@ private fun Sides(@StringRes title: Int, m: LedgerMeasurement, right: BodyPart, 
     val rightKg = m.muscleParts[right]?.value ?: return
     val leftKg = m.muscleParts[left]?.value ?: return
     val sides = listOf(right, left)
-    Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
+    Spacer(Modifier.height(MaterialTheme.spacing.sm))
     // The same choice as in the figure: whoever taps the right arm here sees it there too
-    SplitBar(stringResource(R.string.side_right) to rightKg, stringResource(R.string.side_left) to leftKg,
-        sides.indexOf(selected).takeIf { it >= 0 }, { i -> (i?.let(sides::get) ?: selected)?.let(onSelect) }) { kg, share -> "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %" }
+    SplitBar(stringResource(title), stringResource(R.string.side_right) to rightKg, stringResource(R.string.side_left) to leftKg,
+        sides.indexOf(selected).takeIf { it >= 0 }, { i -> (i?.let(sides::get) ?: selected)?.let(onSelect) })
 }
 
 // ---- Values with a rating, water, heart ----
 
 @Composable
-private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String) = DetailCard(title) {
-    var explained by rememberSaveable { mutableStateOf(false) }
-    val state = stringResource(if (explained) R.string.state_expanded else R.string.state_collapsed)
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$number $unit", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-            // Closed at first, so the card stays small
-            IconButton(onClick = { explained = !explained }, Modifier.semantics { stateDescription = state }) {
-                Icon(Icons.Outlined.Info, stringResource(R.string.what_it_means, stringResource(title)), tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-        AnimatedVisibility(explained) {
-            Text(stringResource(about, service), Modifier.padding(bottom = MaterialTheme.spacing.sm), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    value.rating?.let { RatingScale(it, service, unit) }
-}
+private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String) =
+    DetailCard(title, about = stringResource(about, service)) { Rated(value, number, unit, service) }
 
 @Composable
 private fun Rated(value: RatedValue, number: String, unit: String, service: String) {
     Text("$number $unit", style = MaterialTheme.typography.headlineSmall)
-    value.rating?.let {
-        RatingScale(it, service, unit)
-    }
+    value.rating?.let { RatingScale(it, service, unit, value = "$number $unit") }
 }
 
 @Composable
@@ -364,9 +363,8 @@ private fun WaterCard(m: LedgerMeasurement, service: String) {
     DetailCard(R.string.water_title) {
         var selected by rememberSaveable { mutableStateOf<Int?>(null) }
         val missing = stringResource(R.string.body_not_measured)
-        if (inside != null && outside != null) SplitBar(stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside, selected, { selected = it }) { kg, share ->
-            "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %"
-        } else if (inside != null || outside != null) {
+        if (inside != null && outside != null) SplitBar(stringResource(R.string.whole_water), stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside, selected, { selected = it })
+        else if (inside != null || outside != null) {
             ValueRow(stringResource(R.string.water_inside), inside?.let { "${Fmt.num1(it)} kg" } ?: missing)
             ValueRow(stringResource(R.string.water_outside), outside?.let { "${Fmt.num1(it)} kg" } ?: missing)
         }
@@ -389,7 +387,7 @@ private fun HeartCard(m: LedgerMeasurement, service: String) {
         val normal = m.hrvNormal
         if (m.hrvMs != null && normal != null) {
             val text = stringResource(R.string.hrv_normal, service, Fmt.num1(normal.min), Fmt.num1(normal.max))
-            RangeBar(m.hrvMs, normal, "$hrv, $text")
+            RangeBar(m.hrvMs, normal, checkNotNull(hrv), "$hrv, $text")
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
