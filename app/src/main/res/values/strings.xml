@@ -445,14 +445,14 @@
     <!-- Body measurements: rating -->
     <string name="rating_step">Level\u00a0%1$d\u00a0of\u00a0%2$d</string>
     <string name="rating_step_by">%1$s, rated by %2$s (higher is better)</string>
-    <string name="rating_step_by_tap">Rated by %1$s. Tap the scale for the values of the other levels.</string>
+    <string name="rating_step_by_tap">Rated by %1$s. Tap a level for its values.</string>
     <string name="range_own">%1$s (your value)</string>
     <string name="range_between">%1$s to %2$s</string>
     <string name="range_above">above %1$s</string>
     <string name="range_below">below %1$s</string>
     <string name="what_it_means">What does this mean? %1$s</string>
     <string name="visceral_fat_text">Fat deep in the belly, around organs such as the liver and the intestines, so it cannot be seen from outside. Some of it is normal. A lot of it raises the risk of high blood pressure, heart disease and type 2 diabetes. It responds well to exercise and diet. The value is an estimate from %1$s and not a medical finding: how it develops says more than a single number.</string>
-    <string name="cell_fitness_text">An angle in degrees, measured with a weak current through the body. %1$s does not say how it is calculated; it is probably what is called the phase angle. That one reflects how many cells the body has, how intact their membranes are, and how water is spread inside and outside them. A higher value usually goes with more muscle and well-supplied cells. It falls with age and differs between women and men, so compare it with your own earlier values. It is not a medical finding.</string>
+    <string name="cell_fitness_text">An angle in degrees, measured with a weak current through the body. %1$s calls it the phase angle. It reflects how many cells the body has, how intact their membranes are, and how water is spread inside and outside them. A higher value usually goes with more muscle and well-supplied cells. It falls with age and differs between women and men, so compare it with your own earlier values. It is not a medical finding.</string>
     <string name="rating_by">Rated by %1$s. A higher level is the one it considers better.</string>
     <string name="rating_worse">less favourable</string>
     <string name="rating_better">more favourable</string>
@@ -501,7 +501,15 @@
 
     <!-- Body measurements: heart -->
     <string name="heart_title">Heart</string>
-    <string name="hrv_normal">Normal range according to %1$s: %2$s to %3$s ms</string>
+    <string name="section_body">Body</string>
+    <string name="section_metabolism">Metabolism</string>
+    <string name="section_heart">Heart</string>
+    <string name="body_bmi">BMI</string>
+    <string name="muscles_total">Muscle mass in total</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="water_balance_text">Share of the body water that is outside the cells</string>
+    <string name="hrv_own_normal">Your own normal range according to %1$s: %2$s to %3$s ms</string>
+    <string name="hrv_normal">General normal range according to %1$s: %2$s to %3$s ms</string>
 
     <!-- Body measurements: history -->
     <string name="history_title">History</string>

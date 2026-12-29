@@ -145,23 +145,9 @@ fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Mod
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val own = ratingText(rating)
     val levels = ranges.mapIndexed { i, range -> "${stringResource(R.string.rating_level, i + 1)}: ${rangeText(range, unit)}" }
-    val segments = (0 until rating.steps).map { Segment(it.toFloat() / rating.steps, (it + 1f) / rating.steps, levelColor(it + 1, rating.steps)) }
-    val at = (rating.position - 0.5f) / rating.steps
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        // The bar is as high as a finger needs, its texts belong right next to what is drawn
-        Column(verticalArrangement = Arrangement.spacedBy(if (ranges.isNotEmpty()) (-10).dp else 0.dp)) {
-            BarTexts(listOf(at to (value ?: stringResource(R.string.rating_level, rating.position))), MaterialTheme.typography.labelLarge, scheme.onSurface)
-            SegmentBar(segments, selected, (listOf(own) + levels).joinToString(". "), "scale", bar = 6.dp, enabled = ranges.isNotEmpty(), overlay = {
-                marker(at * size.width - GAP.toPx() / 2, scheme.onSurface, scheme.surfaceContainerLow)
-            }) { selected = it }
-            if (ranges.isNotEmpty()) BarTexts(
-                limits(ranges).mapIndexedNotNull { i, limit -> limit?.let { (i + 1f) / rating.steps to Fmt.num(it) } },
-                MaterialTheme.typography.labelSmall, scheme.onSurfaceVariant)
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-            Text(stringResource(R.string.rating_worse), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-            Text(stringResource(R.string.rating_better), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.End)
-        }
+        ScaleBar(rating.steps, rating, value ?: stringResource(R.string.rating_level, rating.position), (listOf(own) + levels).joinToString(". "),
+            selected, enabled = ranges.isNotEmpty()) { selected = it }
         if (ranges.isNotEmpty()) {
             val shown = selected ?: (rating.position - 1)
             val text = if (shown == rating.position - 1) stringResource(R.string.range_own, levels[shown]) else levels[shown]
@@ -169,6 +155,35 @@ fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Mod
         }
         Text(if (ranges.isEmpty()) stringResource(R.string.rating_step_by, own, serviceName) else stringResource(R.string.rating_step_by_tap, serviceName),
             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The levels as a thin bar, the limits between them below, and which end is the better one. Always
+ * equally high, so nothing jumps when a value appears on it.
+ *
+ * @param rating where the marker with [value] stands; without it the bar only explains the levels
+ */
+@Composable
+internal fun ScaleBar(steps: Int, rating: Rating?, value: String?, description: String, selected: Int? = null, enabled: Boolean = false, tag: String = "scale", onSelect: (Int?) -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    val segments = (0 until steps).map { Segment(it.toFloat() / steps, (it + 1f) / steps, levelColor(it + 1, steps)) }
+    val at = rating?.let { (it.position - 0.5f) / steps }
+    val between = limits(rating?.ranges.orEmpty()).mapIndexedNotNull { i, limit -> limit?.let { (i + 1f) / steps to Fmt.num(it) } }
+    Column {
+        // The bar is as high as a finger needs, its texts belong right next to what is drawn
+        Column(verticalArrangement = Arrangement.spacedBy(if (enabled) (-10).dp else 0.dp)) {
+            BarTexts(listOfNotNull(if (at != null && value != null) at to value else null), MaterialTheme.typography.labelLarge, scheme.onSurface)
+            SegmentBar(segments, selected, description, tag, bar = 6.dp, enabled = enabled, overlay = {
+                if (at != null) marker(at * size.width - GAP.toPx() / 2, scheme.onSurface, scheme.surfaceContainerLow)
+            }, onSelect = onSelect)
+            // Without limits the numbers of the levels
+            BarTexts(between.ifEmpty { (1..steps).map { (it - 0.5f) / steps to "$it" } }, MaterialTheme.typography.labelSmall, scheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
+            Text(stringResource(R.string.rating_worse), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text(stringResource(R.string.rating_better), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.End)
+        }
     }
 }
 
@@ -188,7 +203,7 @@ private fun DrawScope.marker(x: Float, color: Color, surface: Color) {
 private fun BarTexts(texts: List<Pair<Float, String>>, style: TextStyle, color: Color) {
     val measurer = rememberTextMeasurer()
     val placed = texts.map { (at, text) -> at to measurer.measure(text, style, maxLines = 1) }
-    val height = with(LocalDensity.current) { (placed.maxOfOrNull { it.second.size.height } ?: 0).toDp() }
+    val height = with(LocalDensity.current) { (placed.maxOfOrNull { it.second.size.height } ?: measurer.measure("0", style).size.height).toDp() }
     Canvas(Modifier.fillMaxWidth().height(height)) {
         val lefts = placed.map { (at, text) -> (at * size.width - text.size.width / 2).coerceAtMost(size.width - text.size.width).coerceAtLeast(0f) }
         val fits = lefts.indices.drop(1).all { lefts[it] >= lefts[it - 1] + placed[it - 1].second.size.width + 4.dp.toPx() }
@@ -217,8 +232,8 @@ private fun Swatch(color: Color?) {
 
 /** Name on the left, value on the right; with large type the value stands below. One stop for TalkBack. */
 @Composable
-fun ValueRow(label: String, value: String, swatch: Color? = null, showSwatch: Boolean = swatch != null) {
-    LabelValue(Modifier.semantics(mergeDescendants = true) {}, label, value, if (showSwatch) { { Swatch(swatch) } } else null)
+fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, swatch: Color? = null, showSwatch: Boolean = swatch != null) {
+    LabelValue(modifier.semantics(mergeDescendants = true) {}, label, value, if (showSwatch) { { Swatch(swatch) } } else null)
 }
 
 /** Long German words break at a syllable instead of anywhere. */

@@ -8,6 +8,9 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 - The composition of a body measurement is split into fat-free mass and fat mass, and the fat mass has its own card with its parts in kilograms and its rating. The next sync loads stored measurements again once for this.
 - Bars say what they show: a heading names the whole, the parts have their name and value written into them, and a part too narrow for that shows them above the bar after a tap.
+- Ratings of heart rate, heart rate variability, oxygen saturation and muscle mass in total, your own normal range of the heart rate variability, the share of water outside the cells, and the BMI.
+- A chosen region of the body shows its own rating scale.
+- Marks at the top of a measurement jump to body, metabolism and heart.
 
 ### Changed
 

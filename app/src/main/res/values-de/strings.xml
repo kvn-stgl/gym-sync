@@ -440,14 +440,14 @@
     <!-- Body measurements: rating -->
     <string name="rating_step">Stufe\u00a0%1$d\u00a0von\u00a0%2$d</string>
     <string name="rating_step_by">%1$s, Bewertung von %2$s (höher ist günstiger)</string>
-    <string name="rating_step_by_tap">Bewertung von %1$s. Tippe auf die Skala, um die Werte der anderen Stufen zu sehen.</string>
+    <string name="rating_step_by_tap">Bewertung von %1$s. Stufen sind antippbar.</string>
     <string name="range_own">%1$s (dein Wert)</string>
     <string name="range_between">%1$s bis %2$s</string>
     <string name="range_above">über %1$s</string>
     <string name="range_below">unter %1$s</string>
     <string name="what_it_means">Was bedeutet das? %1$s</string>
     <string name="visceral_fat_text">Fett tief im Bauch, rund um Organe wie Leber und Darm, von außen nicht zu sehen. Etwas davon ist normal. Viel davon erhöht das Risiko für Bluthochdruck, Herzkrankheiten und Typ-2-Diabetes. Es spricht gut auf Bewegung und Ernährung an. Der Wert ist eine Schätzung von %1$s und kein medizinischer Befund: Die Entwicklung sagt mehr als eine einzelne Zahl.</string>
-    <string name="cell_fitness_text">Ein Winkel in Grad, gemessen mit schwachem Strom durch den Körper. Wie %1$s ihn berechnet, ist nicht bekannt; wahrscheinlich ist es der sogenannte Phasenwinkel. Er spiegelt wider, wie viele Zellen der Körper hat, wie intakt ihre Hüllen sind und wie sich das Wasser innerhalb und außerhalb verteilt. Ein höherer Wert geht meist mit mehr Muskeln und gut versorgten Zellen einher. Er sinkt mit dem Alter und unterscheidet sich zwischen Frauen und Männern, vergleiche ihn deshalb mit deinen eigenen früheren Werten. Er ist kein medizinischer Befund.</string>
+    <string name="cell_fitness_text">Ein Winkel in Grad, gemessen mit schwachem Strom durch den Körper. %1$s nennt ihn Phasenwinkel. Er spiegelt wider, wie viele Zellen der Körper hat, wie intakt ihre Hüllen sind und wie sich das Wasser innerhalb und außerhalb verteilt. Ein höherer Wert geht meist mit mehr Muskeln und gut versorgten Zellen einher. Er sinkt mit dem Alter und unterscheidet sich zwischen Frauen und Männern, vergleiche ihn deshalb mit deinen eigenen früheren Werten. Er ist kein medizinischer Befund.</string>
     <string name="rating_by">Bewertung von %1$s. Eine höhere Stufe gilt dort als günstiger.</string>
     <string name="rating_worse">ungünstiger</string>
     <string name="rating_better">günstiger</string>
@@ -496,7 +496,15 @@
 
     <!-- Body measurements: heart -->
     <string name="heart_title">Herz</string>
-    <string name="hrv_normal">Normalbereich laut %1$s: %2$s bis %3$s ms</string>
+    <string name="section_body">Körper</string>
+    <string name="section_metabolism">Stoffwechsel</string>
+    <string name="section_heart">Herz</string>
+    <string name="body_bmi">BMI</string>
+    <string name="muscles_total">Muskelmasse gesamt</string>
+    <string name="unit_bpm">S/min</string>
+    <string name="water_balance_text">Anteil des Körperwassers außerhalb der Zellen</string>
+    <string name="hrv_own_normal">Dein eigener Normalbereich laut %1$s: %2$s bis %3$s ms</string>
+    <string name="hrv_normal">Allgemeiner Normalbereich laut %1$s: %2$s bis %3$s ms</string>
 
     <!-- Body measurements: history -->
     <string name="history_title">Verlauf</string>

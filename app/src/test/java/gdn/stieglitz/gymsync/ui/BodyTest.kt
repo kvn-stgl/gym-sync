@@ -258,6 +258,57 @@ class BodyTest {
         }
     }
 
+    @Test
+    fun `a chosen region shows its own scale in place of the explanation`() {
+        show()
+        assertEquals("Level 1: less favourable, Level 7: more favourable", description("region_scale"))
+        val height = compose.onNodeWithTag("region_scale").fetchSemanticsNode().size
+        val list = line("Left arm").performScrollTo()
+        list.performClick()
+        assertTrue("Level\u00a04\u00a0of\u00a07. Level 1: below" in description("region_scale"))
+        assertEquals(height, compose.onNodeWithTag("region_scale").fetchSemanticsNode().size)
+    }
+
+    // ---- Heart, water, sections ----
+
+    @Test
+    fun `the own normal range comes before the general one`() {
+        show()
+        assertTrue(top("Your own normal range according to vicoach: 38 to 56 ms") < top("General normal range according to vicoach: 20 to 70 ms"))
+        compose.onNode(SemanticsMatcher("bar") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("48 ms, Your own") } }).assertExists()
+    }
+
+    @Test
+    fun `without an own range the general one is shown alone`() {
+        show(BodySamples.before)
+        compose.onNodeWithText("Your own normal range", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("General normal range", substring = true).assertExists()
+    }
+
+    @Test
+    fun `heart rate, oxygen, muscles and BMI are there`() {
+        show()
+        compose.onNodeWithText("Level 7: below 75 bpm (your value)").assertExists()
+        compose.onNodeWithText("Level 3: 95 to 100 % (your value)").assertExists()
+        compose.onNode(hasText("Muscle mass in total") and hasText("36.4 kg")).assertExists()
+        compose.onNode(hasText("BMI") and hasText("24.6")).assertExists()
+    }
+
+    @Test
+    fun `the marks at the top jump to their section and stay`() {
+        show()
+        val before = top("Water distribution")
+        compose.onNode(hasText("Metabolism") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        val chip = compose.onNode(hasText("Metabolism") and hasClickAction()).fetchSemanticsNode()
+        assertTrue(top("Water distribution") < before)
+        assertTrue("right below the marks", top("Water distribution") - chip.positionInRoot.y - chip.size.height in 0f..60f)
+        compose.onNode(hasText("Body") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertTrue(top("Muscles by region") < top("Water distribution"))
+        compose.onNode(hasText("Heart") and hasClickAction()).assertExists()
+    }
+
     // ---- Rating ----
 
     @Test

@@ -57,6 +57,8 @@ object VicoachMapper {
 
         val overview = result.data("overview", "%")
         val weight = result.obj("overview")?.obj("userAtMeasurementTime").positive("weight", MAX_KG)
+        // In centimetres. Only used for the BMI and not kept
+        val height = result.obj("overview")?.obj("userAtMeasurementTime").positive("height", 250.0)?.takeIf { it >= 100 }
         val muscles = result.obj("muscleDistribution")
         val water = result.data("water", "kg")
         val hrv = result.data("hrvWorkoutReadiness", "ms")
@@ -71,11 +73,12 @@ object VicoachMapper {
             heartRate = result.data("ecg", "bpm").positive("avgHeartRate", 300.0),
             oxygenPercent = result.data("oxygen", "%").positive("spo2", 100.0),
             hrvMs = hrv.positive("rmssd", 1000.0),
-            hrvNormal = hrv?.obj("baselineStandard")?.let { b ->
-                val min = b.number("min")
-                val max = b.number("max")
-                if (min != null && max != null && min >= 0 && min < max) ValueRange(min, max) else null
-            },
+            hrvNormal = hrv?.obj("baselineStandard")?.range(),
+            hrvOwnNormal = hrv?.obj("baselineIndividual")?.range(),
+            heartRating = result.obj("ecg")?.rating("bpm"),
+            oxygenRating = result.obj("oxygen")?.rating("%"),
+            hrvRating = result.obj("hrvWorkoutReadiness")?.rating("ms"),
+            bmi = height?.let { h -> weight?.let { it / (h / 100 * h / 100) } },
             muscle = result.rated("muscleMass", "kg", "total", MAX_KG),
             muscleParts = PARTS.mapNotNull { (part, name) -> muscles?.rated(name, "kg", "total", MAX_KG)?.let { part to it } }.toMap(),
             // 0 is a real value here: not everybody has excess fat
@@ -95,6 +98,12 @@ object VicoachMapper {
         )
         check(measurement.hasValues) { "no usable value" }
         return measurement
+    }
+
+    private fun JsonObject.range(): ValueRange? {
+        val min = number("min")
+        val max = number("max")
+        return if (min != null && max != null && min >= 0 && min < max) ValueRange(min, max) else null
     }
 
     private fun zones(data: JsonObject): TrainingZones? {
@@ -146,7 +155,7 @@ object VicoachMapper {
     private fun JsonObject?.positive(key: String, max: Double): Double? = this?.number(key)?.takeIf { it > 0 && it <= max }
 
     private const val MAX_KG = 1000.0
-    private val RANGE = Regex("""([<>]?)\s*(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*-\s*(\d{1,4}(?:[.,]\d{1,2})?))?\s*(kg|%|°|)""")
+    private val RANGE = Regex("""([<>]?)\s*(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*-\s*(\d{1,4}(?:[.,]\d{1,2})?))?\s*(kg|%|°|bpm|)""")
 
     private val PARTS = listOf(BodyPart.LEFT_ARM to "leftArm", BodyPart.RIGHT_ARM to "rightArm", BodyPart.TRUNK to "trunk",
         BodyPart.LEFT_LEG to "leftLeg", BodyPart.RIGHT_LEG to "rightLeg")

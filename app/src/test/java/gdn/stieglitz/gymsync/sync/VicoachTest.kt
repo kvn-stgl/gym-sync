@@ -20,6 +20,8 @@ import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.Rating
 import gdn.stieglitz.gymsync.data.RatedValue
 import gdn.stieglitz.gymsync.data.SourceId
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
+import gdn.stieglitz.gymsync.data.ValueRange
 import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.TissueKind
@@ -167,9 +169,9 @@ class FakeVicoach {
               "waterBalance":{"data":{},${rating(5)}},
               "visceralFat":{"data":{"visceralFat":1.7,"unit":"kg"},${rating(4)}},
               "cellFitness":{"data":{"cellFitnessValue":6.3,"unit":"°"},${rating(6)}},
-              "ecg":{"data":{"avgHeartRate":61.6,"unit":"bpm"}},
+              "ecg":{"data":{"avgHeartRate":61.6,"unit":"bpm"},"rating":{"positionInRange":2,"numberOfRanges":2,"ranges":["> 70 bpm","50 - 70bpm"]}},
               "oxygen":{"data":{"spo2":97.0,"unit":"%"},${rating(3, 3)}},
-              "hrvWorkoutReadiness":{"data":{"rmssd":42.0,"baselineStandard":{"min":20.0,"max":70.0},"unit":"ms"}},
+              "hrvWorkoutReadiness":{"data":{"rmssd":42.0,"baselineStandard":{"min":20.0,"max":70.0},"baselineIndividual":{"min":35.0,"max":55.0},"unit":"ms"},"rating":{"positionInRange":2,"numberOfRanges":3,"ranges":[["low"],["medium"],["high"]]}},
               "bioAge":{"data":{"bioAge":34.0,"unit":""},${rating(2, 3)}},
               "trainingRanges":{"data":{"trainingRanges":{"regenerativeMin":95.4,"regenerativeMax":114.0,"basicExtensiveMax":133.0,
                 "basicIntensiveMax":152.0,"developmentMax":171.0,"peakMax":190.0},"rangesNotRecommended":[],"unit":""}}},
@@ -379,6 +381,11 @@ class VicoachTest {
         assertEquals(RatedValue(16.0, Rating(5, 7)), m.fatMass)
         assertEquals(mapOf(TissueKind.ESSENTIAL_FAT to 3.2, TissueKind.FAT_RESERVE to 8.8, TissueKind.EXCESS_FAT to 4.0), m.fatParts)
         assertEquals(20.0, m.hrvNormal!!.min, 0.0)
+        assertEquals(ValueRange(35.0, 55.0), m.hrvOwnNormal)
+        assertEquals("words are no limits", Rating(2, 3), m.hrvRating)
+        assertEquals(Rating(2, 2, listOf(StepRange(min = 70.0), StepRange(50.0, 70.0))), m.heartRating)
+        assertEquals(Rating(3, 3), m.oxygenRating)
+        assertEquals("80 kg at 1.80 m", 24.69, m.bmi!!, 0.01)
         assertEquals(95.4, m.trainingZones!!.from, 0.0)
         assertEquals(ZoneKind.entries.size, m.trainingZones.upTo.size)
         assertEquals(listOf("First", "Second"), m.advice!!.items.map { it.title })
@@ -434,6 +441,15 @@ class VicoachTest {
         assertTrue("another unit", ranges(">9 %", "8-9 %", "<8 %").isEmpty())
         assertTrue("one is missing", ranges(">9 kg", "<8 kg").isEmpty())
         assertTrue("one is unclear", ranges(">9 kg", "8 to 9 kg", "<8 kg").isEmpty())
+    }
+
+    @Test fun `without an own range, height or value nothing is made up`() {
+        val m = map { it.replace(""""baselineIndividual":{"min":35.0,"max":55.0}""", """"baselineIndividual":null""").replace(""""height":180""", """"height":0""") }
+        assertNull(m.hrvOwnNormal)
+        assertEquals(20.0, m.hrvNormal!!.min, 0.0)
+        assertNull(m.bmi)
+        val bare = LedgerMeasurement("x", SourceId.VICOACH, m.time, heartRating = m.heartRating, oxygenRating = m.oxygenRating, hrvRating = m.hrvRating, hrvOwnNormal = ValueRange(1.0, 2.0))
+        assertFalse("a rating alone is no value", bare.hasValues)
     }
 
     @Test fun `zones are only marked if their name is beyond doubt`() {

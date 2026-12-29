@@ -5,7 +5,7 @@ title: Gym Sync privacy policy
 
 # Privacy policy
 
-*Effective December 29, 2026. [Deutsche Fassung](de/)*
+*Effective December 30, 2026. [Deutsche Fassung](de/)*
 
 Gym Sync copies your own trainings and body measurements from the services you connect, Lanista, Technogym and vicoach, to Health Connect on your phone. This page lists exactly what it reads, why, and where the data goes. It is also the privacy policy for distribution through Google Play.
 
@@ -36,7 +36,7 @@ Only if you connect vicoach: to log in, Gym Sync sends your email address and yo
 
 With that session, Gym Sync reads your user ID, the list of your mescan body measurements and the result of each measurement (`api.vicoach.io` and `result-api.vicoach.io`). For this it sends the user ID, the ID of the measurement and the language for the texts. The answers also contain profile data such as your name; Gym Sync neither uses nor stores it.
 
-Of each measurement the app keeps on the device: time, weight, body fat, lean mass, body water and its distribution, muscle mass in total and per body region, composition of the body, fat mass and its parts, visceral fat, cell fitness, heart rate, oxygen saturation, heart rate variability with its normal range, biological age, training zones, the ratings of these values with the limits of their levels, and the recommendations vicoach wrote for it. **Muscle mass, fat mass, composition, water distribution, visceral fat, cell fitness, biological age, training zones, ratings and recommendations are only shown in the app and do not go to Health Connect.** The app changes nothing at vicoach. For the data vicoach holds, its own privacy policy applies.
+Of each measurement the app keeps on the device: time, weight, BMI (calculated from the height in the result, which is not kept itself), body fat, lean mass, body water and its distribution, muscle mass in total and per body region, composition of the body, fat mass and its parts, visceral fat, cell fitness, heart rate, oxygen saturation, heart rate variability with its general and your own normal range, biological age, training zones, the ratings of these values with the limits of their levels, and the recommendations vicoach wrote for it. **BMI, muscle mass, fat mass, composition, water distribution, visceral fat, cell fitness, biological age, training zones, ratings and recommendations are only shown in the app and do not go to Health Connect.** The app changes nothing at vicoach. For the data vicoach holds, its own privacy policy applies.
 
 ## Health Connect permissions
 
