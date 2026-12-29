@@ -154,6 +154,20 @@ class BodyTest {
     }
 
     @Test
+    fun `next to the space between the groups a tap still finds its own part`() {
+        compose.setContent { GymSyncTheme { Column { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) } } }
+        // 81.6 % is without fat; the space of 10 dp follows
+        fun tap(before: Boolean) = compose.onNodeWithTag("composition").performTouchInput {
+            val gap = 10 * density
+            click(androidx.compose.ui.geometry.Offset(0.816f * (width - gap) + if (before) -20 * density else gap + 4 * density, height / 2f))
+        }
+        tap(before = true)
+        line("Passive body tissue").assertIsSelected()
+        tap(before = false)
+        line("Essential fat").assertIsSelected()
+    }
+
+    @Test
     fun `the fat mass is split again, in kilograms`() {
         compose.setContent { GymSyncTheme { Column { FatBar(m.fatParts) } } }
         assertEquals("Essential fat 3.2 kg, Fat reserve 8 kg, Excess fat 3.5 kg", description("fat"))

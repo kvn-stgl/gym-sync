@@ -54,12 +54,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -92,6 +94,9 @@ import kotlin.math.abs
  */
 
 private val GAP = 2.dp
+
+/** Between two groups of a bar, wide enough to tell them apart at a glance */
+private val GROUP_GAP = 10.dp
 
 @Composable
 fun ratingText(rating: Rating): String = stringResource(R.string.rating_step, rating.position, rating.steps)
@@ -223,6 +228,7 @@ internal fun segmentAt(segments: List<Segment>, x: Float, min: Float): Int? {
  * like a region of the body figure; the others keep their colour, because it carries meaning.
  *
  * @param also parts that are marked together, for a line that stands for several
+ * @param splitAt first part of the second group, which stands apart; a line above each group spans its parts
  */
 @Composable
 internal fun SegmentBar(
@@ -234,34 +240,52 @@ internal fun SegmentBar(
     bar: Dp = 24.dp,
     enabled: Boolean = true,
     also: Set<Int> = emptySet(),
+    splitAt: Int? = null,
     overlay: DrawScope.() -> Unit = {},
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
+    val groupGap = with(LocalDensity.current) { if (splitAt != null) GROUP_GAP.toPx() else 0f }
+    /** The share of the bar at [x] pixels, without the space between the groups */
+    fun PointerInputScope.shareAt(x: Float): Float {
+        val whole = size.width - groupGap
+        val second = splitAt?.let { segments[it].from * whole + groupGap / 2 }
+        return (if (second != null && x > second) x - groupGap else x) / whole
+    }
+    val line = MaterialTheme.colorScheme.outline
     val grown = segments.indices.map { animateFloatAsState(if (it == selected || it in also) 1f else 0f, tween(Motion.SHORT), label = "segment") }
     Canvas(
         // As high as a finger needs; the bar itself is thinner
         Modifier.fillMaxWidth().height(if (enabled) 48.dp else 20.dp).testTag(tag).semantics { contentDescription = description }
             .pointerInput(segments, enabled) {
-                if (enabled) detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
+                if (enabled) detectTapGestures { p -> segmentAt(segments, shareAt(p.x), 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
             }
             // Only sideways, so the page still scrolls from here
             .pointerInput(segments, enabled) {
                 if (enabled) detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    segmentAt(segments, change.position.x / size.width, 0f)?.let { if (it != marked) select(it) }
+                    segmentAt(segments, shareAt(change.position.x), 0f)?.let { if (it != marked) select(it) }
                 }
             },
     ) {
+        val whole = size.width - groupGap
+        fun left(i: Int, share: Float) = share * whole + if (splitAt != null && i >= splitAt) groupGap else 0f
         fun rect(s: Segment, i: Int, grow: Float): Rect {
             val height = bar.toPx() + 8.dp.toPx() * grow
-            val gap = if (i < segments.lastIndex || s.to < 0.999f) GAP.toPx() else 0f
-            return Rect(Offset(s.from * size.width, (size.height - height) / 2), Size((s.to - s.from) * size.width - gap, height))
+            val gap = if (i + 1 == splitAt || s.to >= 0.999f) 0f else GAP.toPx()
+            return Rect(Offset(left(i, s.from), (size.height - height) / 2), Size((s.to - s.from) * whole - gap, height))
         }
-        if (empty != null) segment(empty, rect(Segment(0f, 1f, empty), segments.size, 0f), first = true, last = true)
-        segments.forEachIndexed { i, s -> segment(s.color, rect(s, i, grown[i].value), i == 0, i == segments.lastIndex && empty == null) }
+        // What is missing at the end
+        if (empty != null) segment(empty, rect(Segment(segments.last().to, 1f, empty), segments.size, 0f), first = false, last = true)
+        segments.forEachIndexed { i, s ->
+            segment(s.color, rect(s, i, grown[i].value), i == 0 || i == splitAt, i + 1 == splitAt || i == segments.lastIndex && empty == null)
+        }
+        if (splitAt != null) listOf(0 to splitAt - 1, splitAt to segments.lastIndex).forEach { (first, last) ->
+            val y = (size.height - bar.toPx()) / 2 - 8.dp.toPx()
+            drawLine(line, Offset(left(first, segments[first].from), y), Offset(left(last, segments[last].to), y), 2.dp.toPx())
+        }
         segments.forEachIndexed { i, s ->
             val grow = grown[i].value
             if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
@@ -317,9 +341,16 @@ fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = nul
             val last = i == shares.lastIndex && !incomplete
             Segment((ends[i] / whole).toFloat(), if (last) 1f else (ends[i + 1] / whole).toFloat(), tissueColor(kind))
         }
-        SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
-            empty = scheme.surfaceContainerHighest.takeIf { incomplete },
-            also = shares.indices.filter { shares[it].first.isFat == group }.toSet()) { selected = it?.let { i -> shares[i].first }; group = null }
+        val splitAt = shares.indexOfFirst { it.first.isFat }.takeIf { it > 0 }
+        Column {
+            // Larger type has no room for both; the list below has the groups too. The bar says the same to TalkBack.
+            if (splitAt != null && LocalDensity.current.fontScale <= STACK_FROM) Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, Arrangement.SpaceBetween) {
+                groups.keys.forEach { Text(stringResource(groupLabel(it)), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
+            }
+            SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
+                empty = scheme.surfaceContainerHighest.takeIf { incomplete },
+                also = shares.indices.filter { shares[it].first.isFat == group }.toSet(), splitAt = splitAt) { selected = it?.let { i -> shares[i].first }; group = null }
+        }
         if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
     val inKg: @Composable (Boolean, Double?) -> Unit = { open, percent ->
