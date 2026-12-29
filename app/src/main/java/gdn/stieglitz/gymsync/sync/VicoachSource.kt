@@ -8,6 +8,7 @@ import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.VicoachApi
 import gdn.stieglitz.gymsync.data.VicoachException
+import gdn.stieglitz.gymsync.data.VicoachServerException
 import gdn.stieglitz.gymsync.data.VicoachSession
 import java.time.Instant
 import java.time.LocalDate
@@ -64,6 +65,9 @@ class VicoachSource(
                 connection.result(item.id, language)
             } catch (_: AccessRestrictedException) {
                 throw MeasurementLockedException()
+            } catch (e: VicoachServerException) {
+                // Too many requests: going on would make it worse
+                throw if (e.status == 429) e else MeasurementUnavailableException(e.message)
             } catch (e: VicoachException) {
                 throw IllegalStateException(e.message, e)
             }

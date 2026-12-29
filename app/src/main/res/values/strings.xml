@@ -278,6 +278,7 @@
     <string name="onboarding_hc_granted">Permissions granted</string>
     <string name="onboarding_ready_title">Ready to go</string>
     <string name="onboarding_ready_text">The first sync transfers your recent trainings. After that the app keeps Health Connect up to date on its own, about every six hours.</string>
+    <string name="onboarding_ready_text_body">The first sync transfers all your body measurements. After that the app keeps Health Connect up to date on its own, about every six hours.</string>
     <string name="onboarding_skip">Skip setup</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_first_sync">Start first sync</string>

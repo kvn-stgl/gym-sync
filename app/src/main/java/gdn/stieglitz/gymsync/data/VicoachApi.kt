@@ -200,7 +200,7 @@ class VicoachApi(
     private fun refused(name: String, status: Int): Exception = when {
         status == 418 -> ClientOutdatedException()
         status == 423 -> AccessRestrictedException()
-        status == 429 || status >= 500 -> VicoachServerException("vicoach $name: HTTP $status")
+        status == 429 || status >= 500 -> VicoachServerException("vicoach $name: HTTP $status", status)
         else -> VicoachException("$name: HTTP $status")
     }
 
@@ -319,7 +319,7 @@ open class VicoachException(message: String) : Exception(message)
 class VicoachLoginException : VicoachException("Login: no session")
 
 /** The connection or the server failed on this request; it may work later. */
-class VicoachServerException(message: String) : IOException(message)
+class VicoachServerException(message: String, val status: Int? = null) : IOException(message)
 
 /** The service refuses access although the login is valid. Shown, never worked around. */
 class AccessRestrictedException : Exception("Access restricted by the service")

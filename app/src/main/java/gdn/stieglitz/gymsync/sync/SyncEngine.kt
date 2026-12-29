@@ -663,6 +663,7 @@ class SyncEngine(
         var unchanged = 0
         var skipped = 0
         var locked = 0
+        var failedInARow = 0
 
         for (item in items.sortedByDescending { it.time }) {
             val key = source.id.ledgerKey(item.id)
@@ -674,7 +675,11 @@ class SyncEngine(
             val known = storage.ledger().measurements[key]?.takeIf { !force && old?.signature == item.signature }
             if (!dryRun && known != null && old?.leftOut.orEmpty().none { canWrite(ExtraRecords.types.getValue(it)) }) { unchanged++; continue }
             val values = known ?: try {
-                session.measurement(item, zone, now)
+                session.measurement(item, zone, now).also { failedInARow = 0 }
+            } catch (e: MeasurementUnavailableException) {
+                // One alone is skipped and tried again next time; several in a row mean the server is down
+                if (++failedInARow >= MAX_FAILED) throw e
+                skipped++; debug.log(DebugCategory.ENGINE, "${source.id}: measurement skipped, the server failed", e.message, error = true); continue
             } catch (_: MeasurementLockedException) {
                 // What was written before stays, here and below
                 locked++; debug.log(DebugCategory.ENGINE, "${source.id}: a measurement is locked by the service"); continue
@@ -743,6 +748,9 @@ class SyncEngine(
 
         /** Workouts per batch. One can take a handful of requests with a pause before each. */
         const val BATCH = 20
+
+        /** So many measurements in a row the server may fail on before the run gives up */
+        private const val MAX_FAILED = 3
 
         /** In place of a fingerprint while records are being written or deleted; matches none */
         private const val DELETING = "deleting"

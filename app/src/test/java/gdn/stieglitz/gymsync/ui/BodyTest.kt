@@ -119,6 +119,14 @@ class BodyTest {
         listOf("2023", "79.6 kg", "84 kg").forEach { assertTrue("$it in $history", it in history) }
     }
 
+    @Test
+    fun `a tall graphic also starts in a small window`() {
+        assertTrue("half of it in a large one", seenEnough(200f, 400, 900))
+        assertTrue("split screen, where half of it never fits", seenEnough(80f, 400, 300))
+        assertEquals(false, seenEnough(60f, 400, 900))
+        assertEquals("not on the screen", false, seenEnough(0f, 0, 900))
+    }
+
     // ---- Bars and lines belong together ----
 
     private fun line(text: String) = compose.onNode(hasText(text) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))

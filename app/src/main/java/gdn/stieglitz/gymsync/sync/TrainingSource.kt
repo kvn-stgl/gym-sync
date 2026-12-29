@@ -20,6 +20,7 @@ import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,6 +69,7 @@ interface SourceSession {
      * The values of one measurement; [LedgerMeasurement.status] and the like are up to the engine.
      * @throws MeasurementLockedException if the service holds it back
      * @throws IllegalStateException if it cannot be read; the others go on
+     * @throws MeasurementUnavailableException if the server failed on this one; the others go on, unless it keeps failing
      */
     suspend fun measurement(item: MeasurementItem, zone: ZoneId, now: Long): LedgerMeasurement = error("No body measurements")
 }
@@ -77,6 +79,9 @@ data class MeasurementItem(val id: String, val time: Instant, val signature: Str
 
 /** The service does not hand out this measurement, for example until it is paid for. Not worked around, only shown. */
 class MeasurementLockedException : Exception("Measurement is locked by the service")
+
+/** The server failed on this measurement. It may be the only one with a problem, so it must not hold up the others. */
+class MeasurementUnavailableException(message: String?) : IOException(message)
 
 /**
  * What the service lists for the requested period.

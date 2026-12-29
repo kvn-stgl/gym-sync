@@ -24,6 +24,7 @@ import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.data.VicoachApi
 import gdn.stieglitz.gymsync.data.VicoachException
 import gdn.stieglitz.gymsync.data.VicoachLoginException
+import gdn.stieglitz.gymsync.data.VicoachServerException
 import gdn.stieglitz.gymsync.data.VicoachSession
 import gdn.stieglitz.gymsync.data.ZoneKind
 import io.ktor.client.HttpClient
@@ -84,6 +85,9 @@ class FakeVicoach {
     var status: HttpStatusCode? = null
     /** Status of the result only */
     var resultStatus: HttpStatusCode? = null
+    /** The result of these fails with [failStatus] */
+    var failing = setOf<String>()
+    var failStatus = HttpStatusCode.InternalServerError
     /** Redirect targets of the login, one after the other */
     var redirects = listOf("https://auth.vicoach.io/session/one?state=x", "/cb-auth", "https://vicoach.io/cb-app")
     var loginBody = "{}"
@@ -134,8 +138,10 @@ class FakeVicoach {
                     val page = scans.entries.drop(o["skip"]!!.jsonPrimitive.int).take(o["limit"]!!.jsonPrimitive.int)
                     respond(ok(page.joinToString(",", "[", "]") { """{"_id":"${it.key}","timestamp":${it.value},"type":1}""" }, ""","meta":{"total":${total ?: scans.size}}"""))
                 }
-                path == "/measurement/mescan/result" -> resultStatus?.let { respond("", it) }
-                    ?: respond(result(LanistaApi.json.parseToJsonElement(body).jsonObject["_id"]!!.jsonPrimitive.content))
+                path == "/measurement/mescan/result" -> {
+                    val id = LanistaApi.json.parseToJsonElement(body).jsonObject["_id"]!!.jsonPrimitive.content
+                    (resultStatus ?: failStatus.takeIf { id in failing })?.let { respond("", it) } ?: respond(result(id))
+                }
                 else -> respond("", HttpStatusCode.NotFound)
             }
         }
@@ -476,6 +482,36 @@ class VicoachTest {
         assertTrue(health.deleted.isEmpty())
         assertEquals(before, state)
         assertEquals(2, storage.ledger.measurements.size)
+    }
+
+    @Test fun `a measurement the server fails on does not hold up the older ones`() = runTest {
+        server.failing = setOf("scan-new")
+        val r = sync()
+        assertEquals(1, r.measurementsSkipped)
+        assertEquals(1, r.measurementsWritten)
+        assertNotNull(ledger("scan-old"))
+        // The clean-up is reached too, and the failed one is tried again
+        server.scans.remove("scan-old")
+        server.failing = emptySet()
+        val second = sync()
+        assertEquals(1, second.measurementsDeleted)
+        assertEquals(1, second.measurementsWritten)
+    }
+
+    @Test fun `a server that keeps failing or asks for a pause ends the run and deletes nothing`() = runTest {
+        sync()
+        repeat(4) { server.scans["scan-$it"] = NOW.minus(20L + it, ChronoUnit.DAYS).toEpochMilli() }
+        server.failing = server.scans.keys.toSet()
+        server.scans.remove("scan-old")
+        var before = server.count("/result")
+        assertFails<MeasurementUnavailableException> { sync() }
+        assertEquals(3, server.count("/result") - before)
+        server.failStatus = HttpStatusCode.TooManyRequests
+        before = server.count("/result")
+        assertFails<VicoachServerException> { sync() }
+        assertEquals(1, server.count("/result") - before)
+        assertTrue(health.deleted.isEmpty())
+        assertNotNull(ledger("scan-old"))
     }
 
     @Test fun `a value that disappears is deleted, and stays known without write permission`() = runTest {

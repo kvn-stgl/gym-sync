@@ -111,7 +111,7 @@ Besides login, `/me` and `/refresh`, the app uses only these three:
 
 | Answer | Meaning | What the app does | Status |
 |---|---|---|---|
-| HTTP 5xx | server problem | reports it, tries again later | [A] |
+| HTTP 5xx | server problem | reports it, tries again later. For a single result: skips it and goes on, gives up after three in a row | [A] |
 | HTTP 401, empty body | token missing, invalid or expired | refresh once, repeat once | [L] for missing and invalid |
 | HTTP 200, `errorDetails: ["NO_SESSION"]` | session invalid | asks the user to log in again | [L] |
 | HTTP 200, `{}` from `/me` | no session | asks the user to log in again | [L] |

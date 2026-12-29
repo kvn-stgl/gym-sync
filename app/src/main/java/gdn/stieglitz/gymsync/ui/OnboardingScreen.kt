@@ -143,7 +143,8 @@ fun OnboardingContent(
                     art = { Art(R.drawable.avd_error, active, loop = false) }) { OldAppStepsButton() }
                 else if (connected.isEmpty()) GuidePage(stringResource(R.string.no_service_title),
                     stringResource(R.string.onboarding_no_service_text), art = { Art(R.drawable.avd_empty, active, loop = true) })
-                else GuidePage(stringResource(R.string.onboarding_ready_title), stringResource(R.string.onboarding_ready_text),
+                else GuidePage(stringResource(R.string.onboarding_ready_title), stringResource(
+                    if (connected.any { it.hasTrainings }) R.string.onboarding_ready_text else R.string.onboarding_ready_text_body),
                     art = { Art(R.drawable.avd_success, active, loop = false) }) {
                     connected.forEach { Done(stringResource(R.string.onboarding_service_connected, stringResource(it.nameRes))) }
                 }

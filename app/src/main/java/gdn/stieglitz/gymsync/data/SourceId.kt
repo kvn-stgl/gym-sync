@@ -19,6 +19,9 @@ enum class SourceId(
     /** Brings body measurements only, so its rank decides nothing */
     VICOACH(0);
 
+    /** vicoach only has body measurements */
+    val hasTrainings get() = this != VICOACH
+
     /** Preference key for data that is kept per source. */
     fun storageKey(base: String): String = if (this == LANISTA) base else "${base}_${name.lowercase(java.util.Locale.ROOT)}"
 

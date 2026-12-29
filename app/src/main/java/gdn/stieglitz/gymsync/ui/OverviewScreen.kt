@@ -102,6 +102,8 @@ data class OverviewUi(
     val duplicateChoices: Map<String, DuplicateChoice> = emptyMap(),
     /** Lanista Sync is still installed, so nothing is synced */
     val oldApp: Boolean = false,
+    /** At least one service can be synced; [permissionsOk] is about all of them */
+    val canSync: Boolean = permissionsOk,
     val today: LocalDate = LocalDate.now(),
     /** Reference for "5 minutes ago"; fixed in screenshot tests */
     val nowMs: Long = System.currentTimeMillis(),
@@ -109,7 +111,7 @@ data class OverviewUi(
     val anyConnected get() = ServiceState.CONNECTED in services.values
     /** Per service, if the last sync read more than one; a single one is what the report says anyway */
     val serviceReports get() = report?.sources.orEmpty().filter { services[it.source] != ServiceState.NOT_CONNECTED }.takeIf { it.size > 1 }.orEmpty()
-    val ready get() = anyConnected && availability == HealthConnectGateway.Availability.AVAILABLE && permissionsOk
+    val ready get() = anyConnected && availability == HealthConnectGateway.Availability.AVAILABLE && canSync
 }
 
 /** What the body weight tile shows. */
@@ -137,6 +139,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
+    val canSync by vm.canSync.collectAsStateWithLifecycle()
     val report by vm.lastReport.collectAsStateWithLifecycle()
     val running by vm.syncRunning.collectAsStateWithLifecycle()
     val next by vm.nextAutoSyncMs.collectAsStateWithLifecycle()
@@ -168,7 +171,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
 
     OverviewContent(
         OverviewUi(availability, permissionsOk, report, running, next, ledger, windowDays, tile, debugMode = debugMode,
-            services = services.mapValues { it.value.state }, duplicateChoices = choices, oldApp = oldApp),
+            services = services.mapValues { it.value.state }, duplicateChoices = choices, oldApp = oldApp, canSync = canSync),
         OverviewActions(
             onSync = { vm.syncNow() },
             onOpenTrainings = openTrainings,
@@ -192,7 +195,7 @@ fun OverviewContent(ui: OverviewUi, actions: OverviewActions, modifier: Modifier
         AnimatedVisibility(!ui.anyConnected || ServiceState.LOGIN_NEEDED in ui.services.values) {
             ServicesCard(ui.services, actions.onLogin)
         }
-        AnimatedVisibility(ui.anyConnected && !ui.ready) {
+        AnimatedVisibility(ui.anyConnected && !(ui.ready && ui.permissionsOk)) {
             HealthConnectCard(ui.availability, ui.permissionsOk, actions.onGrantPermissions)
         }
 
@@ -215,12 +218,15 @@ fun OverviewContent(ui: OverviewUi, actions: OverviewActions, modifier: Modifier
         }
 
         // ---- Latest trainings ----
+        // Not for someone who only has body measurements: "nothing transferred" would be wrong right below one
+        val trainings = ui.ledger.days.isNotEmpty() || ui.ledger.measurements.isEmpty() ||
+            ui.services.any { (source, state) -> source.hasTrainings && state != ServiceState.NOT_CONNECTED }
         val latest = ui.ledger.days.values.filter { it.status == LedgerStatus.SYNCED }.sortedByDescending { it.sortKey }.take(3)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (trainings) Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(stringResource(R.string.recent_title), Modifier.weight(1f))
             if (ui.ledger.days.isNotEmpty()) TextButton(onClick = actions.onOpenTrainings) { Text(stringResource(R.string.show_all)) }
         }
-        if (latest.isEmpty()) EmptyState(R.drawable.avd_empty, stringResource(R.string.nothing_transferred))
+        if (trainings && latest.isEmpty()) EmptyState(R.drawable.avd_empty, stringResource(R.string.nothing_transferred))
         // A tap opens the day's details right here; "show all" switches to the trainings tab
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         latest.forEach { day -> WorkoutCard(day, showDate = true) { selected = day.id } }

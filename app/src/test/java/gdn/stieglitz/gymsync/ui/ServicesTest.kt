@@ -141,6 +141,18 @@ class ServicesTest {
     }
 
     @Test
+    fun `the last page of the guide promises only what the services have`() {
+        compose.setContent {
+            GymSyncTheme {
+                OnboardingContent(HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true,
+                    mapOf(SourceId.VICOACH to ServiceState.CONNECTED), onConnect = {}, onGrantPermissions = {}, onFinish = {}, initialPage = 5)
+            }
+        }
+        compose.onNodeWithText("all your body measurements", substring = true).assertExists()
+        compose.onNodeWithText("your recent trainings", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `the guide still offers permissions when a service was connected after granting`() {
         var asked = 0
         compose.setContent {

@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -105,8 +106,11 @@ internal class Reveal {
 
 /** The page is laid out as a whole, so without this a graphic further down would be done before anybody scrolls to it. */
 internal fun Modifier.revealWhenSeen(reveal: Reveal) = onGloballyPositioned {
-    if (!reveal.seen && it.boundsInWindow().height >= it.size.height / 2f) reveal.seen = true
+    if (!reveal.seen && seenEnough(it.boundsInWindow().height, it.size.height, it.findRootCoordinates().size.height)) reveal.seen = true
 }
+
+/** Half of the graphic, or a quarter of the window: in split screen a tall graphic never fits by half. */
+internal fun seenEnough(visible: Float, height: Int, window: Int) = visible > 0 && visible >= minOf(height / 2f, window / 4f)
 
 @Composable
 fun ratingText(rating: Rating): String = stringResource(R.string.rating_step, rating.position, rating.steps)
