@@ -18,6 +18,7 @@ import gdn.stieglitz.gymsync.data.DebugSink
 import gdn.stieglitz.gymsync.data.LanistaApi
 import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.Rating
+import gdn.stieglitz.gymsync.data.RatedValue
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.SyncOutcome
@@ -156,6 +157,7 @@ class FakeVicoach {
             "result":{
               "overview":{"userAtMeasurementTime":{"weight":80.0,"height":180,"name":"Secretname"},"data":{"muscleProtein":10.0,"water":58.0,"passiveBodyTissue":12.0,
                 "essentialFat":4.0,"fatReserve":11.0,"excessiveFat":5.0,"fatFreeMassValue":80.0,"fatMassValue":20.0,"unit":"%"}},
+              "fatMass":{"data":{"essentialFat":3.2,"essentialFatPercent":4,"fatReserve":8.8,"excessiveFat":4.0,"total":16.0,"unit":"kg"},${rating(5)}},
               "muscleMass":{"data":{"total":30.0,"unit":"kg"},${rating()}},
               "muscleDistribution":{
                 "leftArm":{"data":{"total":2.0,"unit":"kg"},${rating(1)}},"rightArm":{"data":{"total":2.5,"unit":"kg"},${rating(7)}},
@@ -374,6 +376,8 @@ class VicoachTest {
         assertEquals(1.7, m.visceralFat!!.value, 0.0)
         assertEquals(28.0, m.waterInCellsKg!!, 0.0)
         assertEquals(Rating(5, 7), m.waterBalance)
+        assertEquals(RatedValue(16.0, Rating(5, 7)), m.fatMass)
+        assertEquals(mapOf(TissueKind.ESSENTIAL_FAT to 3.2, TissueKind.FAT_RESERVE to 8.8, TissueKind.EXCESS_FAT to 4.0), m.fatParts)
         assertEquals(20.0, m.hrvNormal!!.min, 0.0)
         assertEquals(95.4, m.trainingZones!!.from, 0.0)
         assertEquals(ZoneKind.entries.size, m.trainingZones.upTo.size)

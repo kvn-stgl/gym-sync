@@ -474,6 +474,9 @@
     <string name="composition_title">Zusammensetzung</string>
     <string name="composition_text">Anteile am Körpergewicht. Wasser ist das gesamte Körperwasser, nicht nur das in den Muskeln. Tippe auf den Balken oder eine Zeile, um zu sehen, was zusammengehört.</string>
     <string name="composition_incomplete">Einige Anteile fehlen, deshalb hat der Balken eine Lücke.</string>
+    <string name="fat_free_mass">Fettfreie Masse</string>
+    <string name="fat_mass">Fettmasse</string>
+    <string name="fat_share">%1$s der Fettmasse</string>
     <string name="tissue_water">Wasser</string>
     <string name="tissue_muscle_protein">Muskelprotein</string>
     <string name="tissue_passive">Passives Körpergewebe</string>

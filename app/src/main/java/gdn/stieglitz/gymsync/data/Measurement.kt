@@ -37,6 +37,10 @@ data class LedgerMeasurement(
     val muscleParts: Map<BodyPart, RatedValue> = emptyMap(),
     /** Share of the body weight in percent */
     val composition: Map<TissueKind, Double> = emptyMap(),
+    /** All fat of the body in kilograms */
+    val fatMass: RatedValue? = null,
+    /** What [fatMass] is made of, in kilograms; only the kinds of fat */
+    val fatParts: Map<TissueKind, Double> = emptyMap(),
     val visceralFat: RatedValue? = null,
     val waterInCellsKg: Double? = null,
     val waterOutsideCellsKg: Double? = null,
@@ -94,7 +98,13 @@ enum class BodyPart { LEFT_ARM, RIGHT_ARM, TRUNK, LEFT_LEG, RIGHT_LEG }
 @Serializable
 enum class TissueKind {
     /** All water of the body, not only that in the muscles */
-    WATER, MUSCLE_PROTEIN, PASSIVE_TISSUE, ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT
+    WATER, MUSCLE_PROTEIN, PASSIVE_TISSUE, ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT;
+
+    val isFat get() = this in FAT
+
+    companion object {
+        val FAT = listOf(ESSENTIAL_FAT, FAT_RESERVE, EXCESS_FAT)
+    }
 }
 
 /** Stored by name: never rename an entry. */

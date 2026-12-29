@@ -78,7 +78,7 @@ class VicoachSource(
 
     companion object {
         /** Raised when the app takes more from a result than before, so stored measurements are loaded again once */
-        private const val SHAPE = 2
+        private const val SHAPE = 3
 
         /** The form in which the login is stored */
         fun encode(session: VicoachSession): String = LanistaApi.json.encodeToString(session)

@@ -17,6 +17,7 @@ object BodySamples {
 
     /** Made-up limits: open at both ends, best last. */
     private fun ranges(vararg limits: Pair<Double?, Double?>) = limits.map { StepRange(it.first, it.second) }
+    private val fatRanges = ranges(30.0 to null, 26.0 to 30.0, 22.0 to 25.9, 18.0 to 21.9, 14.0 to 17.9, 10.0 to 13.9, null to 10.0)
     private val visceralRanges = ranges(4.5 to null, 3.5 to 4.5, 2.5 to 3.4, 1.5 to 2.4, 1.0 to 1.4, 0.6 to 0.9, null to 0.6)
     private val cellRanges = ranges(null to 3.0, 3.0 to 3.9, 4.0 to 4.9, 5.0 to 5.4, 5.5 to 5.9, 6.0 to 6.9, 6.9 to null)
     private val balanceRanges = ranges(48.0 to null, 46.0 to 48.0, 44.0 to 45.9, 42.0 to 43.9, 38.0 to 41.9, 35.0 to 37.9, null to 35.0)
@@ -33,6 +34,8 @@ object BodySamples {
             BodyPart.TRUNK to rated(muscle * 0.463, 6 - shift), BodyPart.LEFT_LEG to rated(muscle * 0.198, 2), BodyPart.RIGHT_LEG to rated(muscle * 0.202, 3)),
         composition = mapOf(TissueKind.WATER to 58.0, TissueKind.MUSCLE_PROTEIN to 11.0, TissueKind.PASSIVE_TISSUE to 31.0 - fat,
             TissueKind.ESSENTIAL_FAT to 4.0, TissueKind.FAT_RESERVE to 10.0, TissueKind.EXCESS_FAT to fat - 14),
+        fatMass = rated(weight * fat / 100, if (shift < 2) 5 else 4, ranges = fatRanges),
+        fatParts = mapOf(TissueKind.ESSENTIAL_FAT to weight * 0.04, TissueKind.FAT_RESERVE to weight * 0.1, TissueKind.EXCESS_FAT to weight * (fat - 14) / 100),
         visceralFat = rated(visceral, 4, ranges = visceralRanges), waterInCellsKg = weight * 0.58 * 0.61, waterOutsideCellsKg = weight * 0.58 * 0.39, waterBalance = Rating(5, 7, balanceRanges),
         cellFitness = rated(6.2, 6, ranges = cellRanges), bioAge = rated(36.0, 2, 3, ageRanges),
         trainingZones = TrainingZones(95.0, listOf(114.0, 133.0, 152.0, 171.0, 190.0)),

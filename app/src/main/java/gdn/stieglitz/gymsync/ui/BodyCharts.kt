@@ -166,9 +166,9 @@ internal fun TextStyle.hyphenated() = copy(hyphens = Hyphens.Auto, lineBreak = L
 private const val STACK_FROM = 1.3f
 
 @Composable
-internal fun LabelValue(modifier: Modifier, label: String, value: String, mark: (@Composable () -> Unit)?) {
+internal fun LabelValue(modifier: Modifier, label: String, value: String, mark: (@Composable () -> Unit)?, strong: Boolean = false) {
     val spacing = MaterialTheme.spacing
-    val name = MaterialTheme.typography.bodyMedium.hyphenated()
+    val name = (if (strong) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium).hyphenated()
     val number = MaterialTheme.typography.titleSmall
     val stacked = LocalDensity.current.fontScale > STACK_FROM
     Row(modifier.fillMaxWidth().padding(vertical = if (stacked) spacing.xs else 0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,8 +189,9 @@ internal fun SelectableValue(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    strong: Boolean = false,
     details: @Composable () -> Unit = {},
-    mark: @Composable () -> Unit,
+    mark: (@Composable () -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val background by animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow, tween(Motion.SHORT), label = "row")
@@ -200,7 +201,7 @@ internal fun SelectableValue(
             .heightIn(min = 48.dp).padding(horizontal = MaterialTheme.spacing.sm, vertical = MaterialTheme.spacing.xs),
         verticalArrangement = Arrangement.Center,
     ) {
-        LabelValue(Modifier, label, value, mark)
+        LabelValue(Modifier, label, value, mark, strong)
         details()
     }
 }
@@ -220,6 +221,8 @@ internal fun segmentAt(segments: List<Segment>, x: Float, min: Float): Int? {
 /**
  * A bar whose parts can be tapped, or explored by dragging. The marked part grows and gets a frame,
  * like a region of the body figure; the others keep their colour, because it carries meaning.
+ *
+ * @param also parts that are marked together, for a line that stands for several
  */
 @Composable
 internal fun SegmentBar(
@@ -230,13 +233,14 @@ internal fun SegmentBar(
     empty: Color? = null,
     bar: Dp = 24.dp,
     enabled: Boolean = true,
+    also: Set<Int> = emptySet(),
     overlay: DrawScope.() -> Unit = {},
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
-    val grown = segments.indices.map { animateFloatAsState(if (it == selected) 1f else 0f, tween(Motion.SHORT), label = "segment") }
+    val grown = segments.indices.map { animateFloatAsState(if (it == selected || it in also) 1f else 0f, tween(Motion.SHORT), label = "segment") }
     Canvas(
         // As high as a finger needs; the bar itself is thinner
         Modifier.fillMaxWidth().height(if (enabled) 48.dp else 20.dp).testTag(tag).semantics { contentDescription = description }
@@ -278,25 +282,34 @@ private fun TissueKind.label() = when (this) {
 
 /** Shares of [CompositionBar] in percent, null if they are more than a whole and a bar would lie. */
 internal fun compositionShares(composition: Map<TissueKind, Double>): List<Pair<TissueKind, Double>>? =
-    TissueKind.entries.mapNotNull { k -> composition[k]?.let { k to it } }.takeIf { shares -> shares.sumOf { it.second } in 0.1..101.0 }
+    TissueKind.entries.mapNotNull { k -> composition[k]?.takeIf { it > 0 }?.let { k to it } }.takeIf { shares -> shares.sumOf { it.second } in 0.1..101.0 }
 
 /**
- * What the body is made of. A share that is missing leaves a gap at the end instead of a full bar.
+ * What the body is made of, in two groups: without fat and fat. A share that is missing leaves a gap
+ * at the end instead of a full bar.
  *
  * @param weightKg weight at the measurement, to say what a share is in kilograms
+ * @param fatPercent all fat as the service says it; without it the sum of the parts
  */
 @Composable
-fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = null) {
-    val spacing = MaterialTheme.spacing
+fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = null, fatPercent: Double? = null) {
     val scheme = MaterialTheme.colorScheme
     val shares = compositionShares(composition)
     val total = shares?.sumOf { it.second } ?: 0.0
     val incomplete = composition.size < TissueKind.entries.size || total < 99
+    // Either one part or a whole group: true is fat
     var selected by rememberSaveable { mutableStateOf<TissueKind?>(null) }
-    val texts = TissueKind.entries.associateWith { k ->
-        composition[k]?.let { "${Fmt.num1(it)} %" } ?: stringResource(R.string.body_not_measured)
+    var group by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val missing = stringResource(R.string.body_not_measured)
+    fun text(percent: Double?) = percent?.let { "${Fmt.num1(it)} %" } ?: missing
+    val groups = listOf(false, true).associateWith { fat ->
+        val parts = TissueKind.entries.filter { it.isFat == fat }
+        fatPercent?.let { if (fat) it else 100 - it } ?: parts.mapNotNull(composition::get).takeIf { it.size == parts.size }?.sum()
     }
-    val description = TissueKind.entries.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString(", ")
+    val description = groups.keys.map { fat ->
+        (listOf("${stringResource(groupLabel(fat))} ${text(groups[fat])}") +
+            TissueKind.entries.filter { it.isFat == fat }.map { "${stringResource(it.label())} ${text(composition[it])}" }).joinToString(", ")
+    }.joinToString("; ")
     if (shares != null) {
         val whole = maxOf(100.0, total)
         val ends = shares.runningFold(0.0) { sum, (_, share) -> sum + share }
@@ -305,21 +318,62 @@ fun CompositionBar(composition: Map<TissueKind, Double>, weightKg: Double? = nul
             Segment((ends[i] / whole).toFloat(), if (last) 1f else (ends[i + 1] / whole).toFloat(), tissueColor(kind))
         }
         SegmentBar(segments, shares.indexOfFirst { it.first == selected }.takeIf { it >= 0 }, description, "composition",
-            empty = scheme.surfaceContainerHighest.takeIf { incomplete }) { selected = it?.let { i -> shares[i].first } }
+            empty = scheme.surfaceContainerHighest.takeIf { incomplete },
+            also = shares.indices.filter { shares[it].first.isFat == group }.toSet()) { selected = it?.let { i -> shares[i].first }; group = null }
         if (incomplete) Text(stringResource(R.string.composition_incomplete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
+    val inKg: @Composable (Boolean, Double?) -> Unit = { open, percent ->
+        AnimatedVisibility(open && percent != null && weightKg != null) {
+            if (percent != null && weightKg != null) RowDetail(stringResource(R.string.share_in_kg, Fmt.num1(weightKg * percent / 100), Fmt.num1(weightKg)))
+        }
+    }
     Column(Modifier.selectableGroup()) {
-        TissueKind.entries.forEach { kind ->
-            val share = composition[kind]
+        groups.forEach { (fat, percent) ->
+            SelectableValue(stringResource(groupLabel(fat)), text(percent), group == fat, { group = if (group == fat) null else fat; selected = null },
+                enabled = percent != null && shares != null, strong = true, details = { inKg(group == fat, percent) }, mark = null)
+            TissueKind.entries.filter { it.isFat == fat }.forEach { kind ->
+                val share = composition[kind]
+                SelectableValue(stringResource(kind.label()), text(share), kind == selected, { selected = if (selected == kind) null else kind; group = null },
+                    enabled = share != null && shares != null, details = { inKg(kind == selected, share) }) { Swatch(share?.let { tissueColor(kind) }) }
+            }
+        }
+    }
+}
+
+@StringRes
+private fun groupLabel(fat: Boolean) = if (fat) R.string.fat_mass else R.string.fat_free_mass
+
+/** Below a [SelectableValue], in line with its label. */
+@Composable
+private fun RowDetail(text: String) =
+    Text(text, Modifier.padding(start = 20.dp, top = MaterialTheme.spacing.xs), style = MaterialTheme.typography.bodySmall)
+
+/** The kinds of fat in kilograms. Without all three there is no bar, because its parts would look larger than they are. */
+@Composable
+fun FatBar(parts: Map<TissueKind, Double>) {
+    var selected by rememberSaveable { mutableStateOf<TissueKind?>(null) }
+    val missing = stringResource(R.string.body_not_measured)
+    val total = parts.values.sum()
+    val complete = TissueKind.FAT.all { it in parts } && total > 0
+    val texts = TissueKind.FAT.associateWith { kind -> parts[kind]?.let { "${Fmt.num1(it)} kg" } ?: missing }
+    if (complete) {
+        val shown = TissueKind.FAT.filter { parts.getValue(it) > 0 }
+        val ends = shown.runningFold(0.0) { sum, kind -> sum + parts.getValue(kind) }
+        val segments = shown.mapIndexed { i, kind -> Segment((ends[i] / total).toFloat(), if (i == shown.lastIndex) 1f else (ends[i + 1] / total).toFloat(), tissueColor(kind)) }
+        SegmentBar(segments, shown.indexOf(selected).takeIf { it >= 0 }, TissueKind.FAT.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString(", "), "fat") {
+            selected = it?.let(shown::get)
+        }
+    }
+    Column(Modifier.selectableGroup()) {
+        TissueKind.FAT.forEach { kind ->
+            val kg = parts[kind]
             SelectableValue(stringResource(kind.label()), checkNotNull(texts[kind]), kind == selected, { selected = if (selected == kind) null else kind },
-                enabled = share != null && shares != null,
+                enabled = kg != null && complete,
                 details = {
-                    AnimatedVisibility(kind == selected && share != null && weightKg != null) {
-                        if (share != null && weightKg != null) Text(
-                            stringResource(R.string.share_in_kg, Fmt.num1(weightKg * share / 100), Fmt.num1(weightKg)),
-                            Modifier.padding(start = 20.dp, top = spacing.xs), style = MaterialTheme.typography.bodySmall)
+                    AnimatedVisibility(kind == selected && kg != null) {
+                        if (kg != null) RowDetail(stringResource(R.string.fat_share, "${Fmt.num1(kg / total * 100)} %"))
                     }
-                }) { Swatch(share?.let { tissueColor(kind) }) }
+                }) { Swatch(kg?.let { tissueColor(kind) }) }
         }
     }
 }

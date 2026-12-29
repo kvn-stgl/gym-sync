@@ -132,6 +132,6 @@ Implemented in `sync/VicoachMapper.kt` (answer to measurement) and `sync/BodyRec
 - **Time:** the time of the measurement. vicoach names no time zone, so the app uses the one of the phone (assumption).
 - **Units:** a value in another unit than expected is left out, as is one that is missing, implausible or outside the limits of Health Connect. Nothing is ever written as 0.
 - **Permissions:** every type is optional. Without write permission a value is only shown in the app, and added once the permission is there.
-- **No Health Connect type:** muscle mass and its distribution, visceral fat, water inside and outside the cells, cell fitness, biological age, training zones and recommendations. The app keeps and shows them. Muscle mass is not fat-free mass and the heart rate is not a resting heart rate, so neither is written as such.
+- **No Health Connect type:** muscle mass and its distribution, fat mass and its parts, visceral fat, water inside and outside the cells, cell fitness, biological age, training zones and recommendations. The app keeps and shows them. Muscle mass is not fat-free mass and the heart rate is not a resting heart rate, so neither is written as such.
 - **Deleted at vicoach:** the measurement is deleted from the app and from Health Connect too, also when another account is connected later. An incomplete list is an error and deletes nothing. A locked or unreadable measurement is skipped, and what was written before stays.
 - **Weight from two services:** if Lanista has a weight as well, both are written, each with its own time.

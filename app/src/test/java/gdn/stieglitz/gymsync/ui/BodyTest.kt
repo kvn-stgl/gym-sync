@@ -1,6 +1,8 @@
 package gdn.stieglitz.gymsync.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -133,11 +135,42 @@ class BodyTest {
         compose.onNodeWithText("46.2 kg of 79.6 kg body weight", useUnmergedTree = true).assertExists()
         tapBar("composition", 0.3f)
         line("Water").assertIsNotSelected()
-        line("Fat reserve").performScrollTo().performClick()
-        line("Fat reserve").assertIsSelected()
+        line("Passive body tissue").performScrollTo().performClick()
+        line("Passive body tissue").assertIsSelected()
         tapBar("composition", 0.63f)
         line("Muscle protein").assertIsSelected()
-        line("Fat reserve").assertIsNotSelected()
+        line("Passive body tissue").assertIsNotSelected()
+    }
+
+    @Test
+    fun `the composition is split into fat-free and fat, each can be chosen as a whole`() {
+        compose.setContent { GymSyncTheme { Column { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) } } }
+        assertTrue("Fat-free mass 81.6 %, Water 58 %" in description("composition"))
+        assertTrue("; Fat mass 18.4 %, Essential fat 4 %" in description("composition"))
+        line("Fat mass").performClick().assertIsSelected()
+        compose.onNodeWithText("14.6 kg of 79.6 kg body weight", useUnmergedTree = true).assertExists()
+        line("Water").performClick().assertIsSelected()
+        line("Fat mass").assertIsNotSelected()
+    }
+
+    @Test
+    fun `the fat mass is split again, in kilograms`() {
+        compose.setContent { GymSyncTheme { Column { FatBar(m.fatParts) } } }
+        assertEquals("Essential fat 3.2 kg, Fat reserve 8 kg, Excess fat 3.5 kg", description("fat"))
+        compose.onNodeWithTag("fat").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.5f, height / 2f)) }
+        line("Fat reserve").assertIsSelected()
+        compose.onNodeWithText("54.3 % of the fat mass", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `without excess fat the bar has two parts, with a missing kind there is none`() {
+        var parts by androidx.compose.runtime.mutableStateOf(m.fatParts + (TissueKind.EXCESS_FAT to 0.0))
+        compose.setContent { GymSyncTheme { Column { FatBar(parts) } } }
+        compose.onNodeWithTag("fat").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.98f, height / 2f)) }
+        line("Fat reserve").assertIsSelected()
+        parts = m.fatParts - TissueKind.EXCESS_FAT
+        compose.onNodeWithTag("fat").assertDoesNotExist()
+        compose.onNode(hasText("Excess fat") and hasText("not measured")).assertExists()
     }
 
     @Test

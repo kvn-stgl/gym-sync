@@ -4,6 +4,10 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- The composition of a body measurement is split into fat-free mass and fat mass, and the fat mass has its own card with its parts in kilograms and its rating. The next sync loads stored measurements again once for this.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

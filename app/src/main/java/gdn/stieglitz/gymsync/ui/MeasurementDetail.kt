@@ -89,7 +89,12 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
         ) {
             Head(m, previous)
             if (m.muscleParts.isNotEmpty()) MusclesCard(m, previous, service)
-            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg) }
+            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg, m.bodyFatPercent) }
+            if (m.fatMass != null || m.fatParts.isNotEmpty()) DetailCard(R.string.fat_mass) {
+                m.fatMass?.let { Text("${Fmt.num1(it.value)} kg", style = MaterialTheme.typography.headlineSmall) }
+                if (m.fatParts.isNotEmpty()) FatBar(m.fatParts)
+                m.fatMass?.rating?.let { RatingScale(it, service, "kg") }
+            }
             m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, R.string.visceral_fat_text, it, Fmt.num(it.value), "kg", service) }
             WaterCard(m, service)
             m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, R.string.cell_fitness_text, it, Fmt.num1(it.value), "°", service) }

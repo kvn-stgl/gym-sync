@@ -80,6 +80,10 @@ object VicoachMapper {
             muscleParts = PARTS.mapNotNull { (part, name) -> muscles?.rated(name, "kg", "total", MAX_KG)?.let { part to it } }.toMap(),
             // 0 is a real value here: not everybody has excess fat
             composition = TISSUES.mapNotNull { (kind, name) -> overview?.number(name)?.takeIf { it in 0.0..100.0 }?.let { kind to it } }.toMap(),
+            fatMass = result.rated("fatMass", "kg", "total", MAX_KG),
+            fatParts = result.data("fatMass", "kg").let { fat ->
+                TISSUES.filter { (kind, _) -> kind.isFat }.mapNotNull { (kind, name) -> fat?.number(name)?.takeIf { it in 0.0..MAX_KG }?.let { kind to it } }.toMap()
+            },
             visceralFat = result.rated("visceralFat", "kg", "visceralFat", MAX_KG),
             waterInCellsKg = water.positive("intraCellularWater", MAX_KG),
             waterOutsideCellsKg = water.positive("extraCellularWater", MAX_KG),
