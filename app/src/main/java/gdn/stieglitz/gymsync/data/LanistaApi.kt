@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 
 /**
  * Unofficial client for the Lanista GraphQL backend.
- * Reconstructed from com.lanista.LanistaPhone 3558.5.42, see docs/API.md.
+ * Reconstructed from com.lanista.LanistaPhone 3558.5.42, see docs/API-LANISTA.md.
  */
 class LanistaApi(
     private val http: HttpClient = defaultHttpClient(),
@@ -182,11 +182,11 @@ data class TimelineItem(
 @Serializable data class DayDetailsData(val protocollDayDetails: DayDetails? = null)
 @Serializable data class DayDetails(val date: String? = null, val protocolls: List<Protocoll>? = null)
 
-/** One set. Units: see docs/API.md. */
+/** One set. Units: see docs/API-LANISTA.md. */
 @Serializable
 data class Protocoll(
     val id: String,
-    /** Epoch ms as a string; time zone contradictory (docs/API.md, U2) */
+    /** Epoch ms as a string; time zone contradictory (docs/API-LANISTA.md, U2) */
     val execution_date: String? = null,
     /** Epoch ms as a string, time of saving (assumed to be true UTC) */
     val last_change: String? = null,

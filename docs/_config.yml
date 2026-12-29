@@ -5,6 +5,6 @@ description: Lanista and Technogym trainings to Health Connect
 theme: jekyll-theme-primer
 # Internal docs stay readable on GitHub but are not published as pages
 exclude:
-  - API.md
+  - API-LANISTA.md
   - API-TECHNOGYM.md
   - MAPPING.md

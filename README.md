@@ -161,7 +161,7 @@ Locally, without these environment variables, `./gradlew assembleRelease` produc
 
 ## Documentation
 
-- [docs/API.md](docs/API.md): the Lanista interface used, data model, open questions.
+- [docs/API-LANISTA.md](docs/API-LANISTA.md): the Lanista interface used, data model, open questions.
 - [docs/API-TECHNOGYM.md](docs/API-TECHNOGYM.md): the Technogym interface used.
 - [docs/MAPPING.md](docs/MAPPING.md): how Lanista and Technogym data is mapped to Health Connect.
 - [AGENTS.md](AGENTS.md): conventions for coding agents and contributors.
@@ -195,7 +195,7 @@ python3 tools/gen_anim.py app/src/main/res
 
 ## Known limitations
 
-- Set times are derived. Lanista stores no set duration, and the time zone of `execution_date` is unresolved (see [docs/API.md](docs/API.md#open-questions)).
+- Set times are derived. Lanista stores no set duration, and the time zone of `execution_date` is unresolved (see [docs/API-LANISTA.md](docs/API-LANISTA.md#open-questions)).
 - Technogym has not been tested with a real account yet.
 - Endurance data from Lanista (heart rate, watts, pace) and measurements other than weight have not been tested with real data yet.
 - The release APK is shrunk with R8. Building and signing are verified, but it has not been tried on a device yet. If something is missing, keep rules belong in `app/proguard-rules.pro`.

@@ -69,7 +69,7 @@ object Mapper {
     }
 
     /**
-     * execution_date: epoch ms. Time zone unresolved (docs/API.md, U2); read as local wall-clock
+     * execution_date: epoch ms. Time zone unresolved (docs/API-LANISTA.md, U2); read as local wall-clock
      * time (UTC fields reinterpreted in [zone]). Only a fallback for setTime.
      */
     fun executionInstant(p: Protocoll, zone: ZoneId, fallbackDay: String? = null): Instant {

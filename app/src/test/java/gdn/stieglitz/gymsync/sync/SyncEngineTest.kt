@@ -34,7 +34,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.reflect.KClass
 
-/** Synthetic responses in the shape of the live responses from 2026-12-16 (see docs/API.md). */
+/** Synthetic responses in the shape of the live responses from 2026-12-16 (see docs/API-LANISTA.md). */
 class FakeLanista {
     val calls = mutableListOf<Pair<String, String>>() // operation, authorization
     var days = mutableMapOf(
