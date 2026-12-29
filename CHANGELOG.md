@@ -4,6 +4,16 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- vicoach as a third service: body measurements with cardioscan mescan. Weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation go to Health Connect, for all measurements regardless of the sync period. The connection is unofficial, and vicoach is only read.
+- New tab "Body" with all measurements and a page for each: muscles by region on a body figure, composition, visceral fat, water, cell fitness, heart, and the history over all measurements. Biological age, training zones and recommendations of vicoach are collapsed at first.
+- The overview shows the latest measurement.
+
+### Changed
+
+- The app asks for the permissions for exercise and distance only if a service with trainings is connected.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

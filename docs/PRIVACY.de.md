@@ -6,18 +6,18 @@ lang: de
 
 # Datenschutzerklärung
 
-*Gültig ab 26. Dezember 2026. [English version](../)*
+*Gültig ab 29. Dezember 2026. [English version](../)*
 
-Gym Sync überträgt deine eigenen Trainings aus den Diensten, die du verbindest (Lanista und Technogym), nach Health Connect auf deinem Handy. Diese Seite sagt genau, was die App liest, wozu, und wohin die Daten gehen. Sie ist auch die Datenschutzerklärung für den Vertrieb über Google Play.
+Gym Sync überträgt deine eigenen Trainings und Körpermessungen aus den Diensten, die du verbindest (Lanista, Technogym und vicoach), nach Health Connect auf deinem Handy. Diese Seite sagt genau, was die App liest, wozu, und wohin die Daten gehen. Sie ist auch die Datenschutzerklärung für den Vertrieb über Google Play.
 
-Gym Sync ist ein inoffizielles privates Projekt und weder mit Lanista noch mit Technogym verbunden. Es hieß früher Lanista Sync.
+Gym Sync ist ein inoffizielles privates Projekt und weder mit Lanista noch mit Technogym oder vicoach verbunden. Es hieß früher Lanista Sync.
 
 ## Zusammenfassung
 
 - Gym Sync hat **keinen eigenen Server**: kein Konto beim Entwickler, keine Analyse, keine Absturzberichte, keine Werbung.
 - Daten fließen nur **zwischen den verbundenen Diensten und Health Connect auf deinem Gerät**. Jeder Dienst ist freiwillig.
-- Gym Sync **schreibt nie in Lanista oder Technogym**. Es liest dort nur deine eigenen Trainings.
-- In Health Connect schreibt Gym Sync deine Trainings und **ändert oder löscht nur Einträge, die es selbst geschrieben hat**. Lesen will es nur dein Körpergewicht, und nur wenn du es erlaubst.
+- Gym Sync **schreibt nie in Lanista, Technogym oder vicoach**. Es liest dort nur deine eigenen Trainings und Messungen.
+- In Health Connect schreibt Gym Sync deine Trainings und Körpermessungen und **ändert oder löscht nur Einträge, die es selbst geschrieben hat**. Lesen will es nur dein Körpergewicht, und nur wenn du es erlaubst.
 
 ## Lanista
 
@@ -31,17 +31,30 @@ Nur wenn du Technogym verbindest: Zur Anmeldung schickt Gym Sync deine E-Mail-Ad
 
 Gym Sync liest aus deinem Technogym-Konto deinen Trainingsverlauf: die Trainings mit Übungen und Sätzen, Dauer, Strecken und Kalorien, und was Ausdauergeräte während des Trainings aufzeichnen, etwa Herzfrequenz, Leistung, Geschwindigkeit, Trittfrequenz, Steigung, Stufe, Höhenmeter und Stockwerke. Es ändert dort nichts. Für die Daten, die Technogym speichert, gilt die Datenschutzerklärung von Technogym.
 
+## vicoach
+
+Nur wenn du vicoach verbindest: Zur Anmeldung schickt Gym Sync deine E-Mail-Adresse und dein Passwort per HTTPS an vicoach (`vicoach.io` und `auth.vicoach.io`). **Das Passwort wird nicht gespeichert.** vicoach gibt eine Sitzung zurück; Gym Sync behält sie auf dem Gerät, verschlüsselt auf dieselbe Weise wie das Lanista-Token, und ersetzt sie, wenn vicoach sie erneuert.
+
+Mit dieser Sitzung liest Gym Sync deine Nutzer-ID, die Liste deiner mescan-Körpermessungen und das Ergebnis jeder Messung (`api.vicoach.io` und `result-api.vicoach.io`). Dafür schickt es die Nutzer-ID, die ID der Messung und die Sprache für die Texte. Die Antworten enthalten auch Profildaten wie deinen Namen; Gym Sync verwendet und speichert sie nicht.
+
+Von jeder Messung behält die App auf dem Gerät: Zeitpunkt, Gewicht, Körperfett, fettfreie Masse, Körperwasser und seine Verteilung, Muskelmasse gesamt und je Körperbereich, Zusammensetzung des Körpers, Viszeralfett, Zellfitness, Herzfrequenz, Sauerstoffsättigung, Herzfrequenzvariabilität mit Normalbereich, biologisches Alter, Trainingsbereiche, die Bewertungen dieser Werte und die Empfehlungen, die vicoach dazu geschrieben hat. **Muskelmasse, Zusammensetzung, Wasserverteilung, Viszeralfett, Zellfitness, biologisches Alter, Trainingsbereiche, Bewertungen und Empfehlungen zeigt nur die App; sie gehen nicht nach Health Connect.** Die App ändert bei vicoach nichts. Für die Daten, die vicoach speichert, gilt dessen Datenschutzerklärung.
+
 ## Berechtigungen in Health Connect
 
 Die App fragt nur nach dem, was die verbundenen Dienste brauchen. Freiwillige Datenarten lässt sie weg, wenn du sie nicht erlaubst.
 
 | Berechtigung | Wofür | Nötig |
 |---|---|---|
-| `WRITE_EXERCISE` | Deine Trainings als Trainingseinheiten, die Sätze als Abschnitte | Ja |
-| `WRITE_WEIGHT` | Körpergewichtseinträge aus Lanista | Nein |
-| `WRITE_DISTANCE` | Strecken von Ausdauerübungen | Ja |
+| `WRITE_EXERCISE` | Deine Trainings als Trainingseinheiten, die Sätze als Abschnitte | Für Trainings |
+| `WRITE_WEIGHT` | Körpergewicht aus Lanista und vicoach | Nein |
+| `WRITE_DISTANCE` | Strecken von Ausdauerübungen | Für Trainings |
+| `WRITE_BODY_FAT` | Körperfett aus vicoach | Nein |
+| `WRITE_BODY_WATER_MASS` | Körperwasser aus vicoach | Nein |
+| `WRITE_LEAN_BODY_MASS` | Fettfreie Masse aus vicoach | Nein |
+| `WRITE_HEART_RATE_VARIABILITY` | Herzfrequenzvariabilität aus vicoach | Nein |
+| `WRITE_OXYGEN_SATURATION` | Sauerstoffsättigung aus vicoach | Nein |
 | `WRITE_ACTIVE_CALORIES_BURNED` | Kalorien, die Technogym meldet; für Lanista eine Schätzung je Trainingstag, nur wenn du sie einschaltest | Nein |
-| `WRITE_HEART_RATE` | Herzfrequenz während eines Technogym-Trainings | Nein |
+| `WRITE_HEART_RATE` | Herzfrequenz während eines Technogym-Trainings und einer vicoach-Messung | Nein |
 | `WRITE_POWER` | Leistung an Ausdauergeräten von Technogym | Nein |
 | `WRITE_SPEED` | Geschwindigkeit an Ausdauergeräten von Technogym | Nein |
 | `WRITE_STEPS` | Schrittfrequenz an Ausdauergeräten von Technogym | Nein |
@@ -56,7 +69,7 @@ Andere Daten liest Gym Sync nicht aus Health Connect. Alle Berechtigungen kannst
 
 ### Eingeschränkte Nutzung
 
-Die Nutzung der Daten aus Health Connect folgt der [Richtlinie für Health-Connect-Berechtigungen](https://support.google.com/googleplay/android-developer/answer/12991134), einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use). Gym Sync verwendet Gesundheitsdaten nur, um deine Trainings zu übertragen und dir anzuzeigen. Es verkauft sie nicht, nutzt sie nicht für Werbung, gibt sie an niemanden weiter, und kein Mensch liest sie.
+Die Nutzung der Daten aus Health Connect folgt der [Richtlinie für Health-Connect-Berechtigungen](https://support.google.com/googleplay/android-developer/answer/12991134), einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use). Gym Sync verwendet Gesundheitsdaten nur, um deine Trainings und Messungen zu übertragen und dir anzuzeigen. Es verkauft sie nicht, nutzt sie nicht für Werbung, gibt sie an niemanden weiter, und kein Mensch liest sie.
 
 ## Daten auf dem Gerät
 
@@ -64,20 +77,23 @@ Im privaten Speicher der App liegen:
 
 - das verschlüsselte Anmelde-Token für Lanista;
 - verschlüsselt E-Mail-Adresse und Passwort für Technogym, wenn du Technogym verbindest;
+- die verschlüsselte Sitzung für vicoach, wenn du vicoach verbindest;
 - deine Einstellungen (Zeitraum, Darstellung, Kalorienschätzung an oder aus);
 - ein Protokoll der übertragenen Trainings (Übungen, Sätze, Durchschnitte und zeitlicher Verlauf der Gerätewerte, etwa der Herzfrequenz, und wie sie in Health Connect stehen), um Änderungen in den Diensten zu erkennen und dir zu zeigen, was übertragen wurde;
+- deine Körpermessungen aus vicoach mit den oben genannten Werten und Texten, um sie dir zu zeigen;
+- der Stand des Syncs: IDs und Zeitpunkte von Trainings und Messungen und welche Einträge die App geschrieben hat, um Änderungen zu erkennen und Doppeltes zu vermeiden;
 - das zuletzt aus Health Connect gelesene Körpergewicht, für die Kalorienschätzung beim automatischen Sync;
-- ein Diagnoseprotokoll mit höchstens den letzten 1.000 Ereignissen und höchstens 1 MB (Anfragen an die Dienste und Sync-Entscheidungen), ohne Passwörter und Tokens. Du kannst es im Entwicklermodus ansehen.
+- ein Diagnoseprotokoll mit höchstens den letzten 1.000 Ereignissen und höchstens 1 MB (Anfragen an die Dienste und Sync-Entscheidungen), ohne Passwörter und Tokens und ohne Antworten von vicoach. Du kannst es im Entwicklermodus ansehen.
 
-Backups sind für die App ausgeschaltet; nichts davon landet in einer Cloud-Sicherung. **Trennen** eines Dienstes löscht dessen Anmeldung. Du entscheidest, ob die schon übertragenen Trainings in Health Connect bleiben (Standard) oder mit gelöscht werden. **Deinstallieren** löscht alles, was die App gespeichert hat. Daten, die schon in Health Connect stehen, bleiben dort, bis du sie in Health Connect löschst.
+Backups sind für die App ausgeschaltet; nichts davon landet in einer Cloud-Sicherung. **Trennen** eines Dienstes löscht dessen Anmeldung. Du entscheidest, ob die schon übertragenen Trainings und Messungen in Health Connect bleiben (Standard) oder mit gelöscht werden. Die in der App gespeicherten Werte und Texte der Körpermessungen werden in beiden Fällen gelöscht. Bleiben die Daten in Health Connect, merkt sich die App ID und Zeitpunkt jeder Messung und welche Einträge sie geschrieben hat, damit bei einer neuen Verbindung nichts doppelt entsteht. **Deinstallieren** löscht alles, was die App gespeichert hat. Daten, die schon in Health Connect stehen, bleiben dort, bis du sie in Health Connect löschst.
 
 ## Netzwerk
 
-Gym Sync verbindet sich nur mit den Diensten, die du verbindest: Lanista (`mobile.lanista-training.com`) und Technogym (`core.mywellness.com`, `services.mywellness.com`), per HTTPS. Der automatische Sync läuft etwa alle sechs Stunden und nur mit Netzverbindung.
+Gym Sync verbindet sich nur mit den Diensten, die du verbindest: Lanista (`mobile.lanista-training.com`), Technogym (`core.mywellness.com`, `services.mywellness.com`) und vicoach (`vicoach.io`, `auth.vicoach.io`, `api.vicoach.io`, `result-api.vicoach.io`), per HTTPS. Der automatische Sync läuft etwa alle sechs Stunden und nur mit Netzverbindung.
 
 ## Weitergabe
 
-Gym Sync gibt keine Daten weiter. Andere Apps sehen die Trainings in Health Connect nur, wenn du ihnen dort Zugriff gibst.
+Gym Sync gibt keine Daten weiter. Andere Apps sehen die Trainings und Messungen in Health Connect nur, wenn du ihnen dort Zugriff gibst.
 
 ## Kinder
 

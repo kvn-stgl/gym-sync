@@ -10,11 +10,11 @@
   <a href="https://kvn-stgl.github.io/gym-sync/">Website</a>
 </p>
 
-**Your gym trainings in Health Connect.** Android app that copies your own trainings from **Lanista** and **Technogym** to **Health Connect**. From there, Google Fit, Fitbit, Samsung Health and other apps can read them.
+**Your gym trainings and body measurements in Health Connect.** Android app that copies your own trainings from **Lanista** and **Technogym** and your body measurements from **vicoach** (cardioscan mescan) to **Health Connect**. From there, Google Fit, Fitbit, Samsung Health and other apps can read them.
 
 > Formerly **Lanista Sync**. Coming from there? See [Moving from Lanista Sync](#moving-from-lanista-sync).
 
-> Unofficial personal project, not affiliated with Lanista or Technogym. The app uses the same interfaces as their apps, and only for your own accounts. If one of them changes its app, the sync may break without warning.
+> Unofficial personal project, not affiliated with Lanista, Technogym or vicoach. The app uses the same interfaces as their apps, and only for your own accounts. If one of them changes its app, the sync may break without warning.
 
 > Status: v0.3, available as a signed APK on [GitHub Releases](https://github.com/kvn-stgl/gym-sync/releases/latest). See [CHANGELOG.md](CHANGELOG.md).
 
@@ -23,12 +23,14 @@
   <img src="app/src/test/screenshots/trainings_both.png" width="240" alt="Trainings of both services">
   <img src="app/src/test/screenshots/day_technogym.png" width="240" alt="Details of a training with the values of a cardio machine">
   <img src="app/src/test/screenshots/settings.png" width="240" alt="Settings">
+  <img src="app/src/test/screenshots/body_list.png" width="240" alt="List of body measurements">
 </p>
 
 ## Features
 
-- **Two services, each optional:** Lanista and Technogym (Technogym not yet tested with a real account).
-- **No duplicates:** a training that both services have is transferred once, from Technogym unless you choose otherwise for that training.
+- **Three services, each optional:** Lanista, Technogym and vicoach (Technogym not yet tested with a real account).
+- **Body measurements** (vicoach): weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation go to Health Connect. The app shows every measurement in detail, with muscles by region, composition and history, also the values Health Connect has no place for.
+- **No duplicates:** a training that both Lanista and Technogym have is transferred once, from Technogym unless you choose otherwise for that training.
 - **Automatic sync** every 6 hours, only with a network connection, plus a "Sync now" button.
 - **Strength** as exercise sessions in Health Connect (from Lanista one per training day): strength training with one segment per set (exercise type, repetitions), distances, body weight. Whatever Health Connect cannot represent (e.g. the load per set in kg) goes into the session notes as text.
 - **Transparent:** for every training the app shows what came from the service, how it is stored in Health Connect, and what could not be transferred.
@@ -64,10 +66,10 @@ Android Studio creates `local.properties` with `sdk.dir=...`. Without Android St
 
 ## Usage
 
-1. The setup guide asks for each service (Lanista, Technogym) whether you want to connect it. The Lanista studio ID is only needed for some studios (e.g. `95`). Services can be connected and disconnected later under "Settings".
-2. Grant the Health Connect permissions. The app needs write access for exercise and distance; optional are body weight for Lanista, and for Technogym heart rate, power, speed, steps, ascent, floors and calories. It reads only body weight, for the overview tile and the optional calorie estimate.
+1. The setup guide asks for each service (Lanista, Technogym, vicoach) whether you want to connect it. The Lanista studio ID is only needed for some studios (e.g. `95`). Services can be connected and disconnected later under "Settings".
+2. Grant the Health Connect permissions. For trainings the app needs write access for exercise and distance; optional are body weight for Lanista, and for Technogym heart rate, power, speed, steps, ascent, floors and calories. For vicoach every type is optional: weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation. It reads only body weight, for the overview tile and the optional calorie estimate.
 3. Optionally load the preview in the settings, then sync.
-4. Choose the period under "Settings" (7, 30 or 90 days, or 1 year). Older days in Health Connect stay untouched.
+4. Choose the period under "Settings" (7, 30 or 90 days, or 1 year). Older days in Health Connect stay untouched. Body measurements are always transferred, whatever their age.
 
 ## Moving from Lanista Sync
 
@@ -87,21 +89,23 @@ If Lanista Sync is already uninstalled, delete its data in Health Connect under 
 
 - The Lanista password is sent only to log in and is never stored.
 - A Technogym login lasts one hour, so email and password are stored after you agree, encrypted like the Lanista token. Disconnecting deletes them.
+- The vicoach password is never stored either, only a login session, encrypted in the same way. The measurements shown in the app stay on the device and are deleted when vicoach is disconnected.
 - The Lanista login token is stored encrypted with a key in the Android Keystore (AES-256-GCM).
 - Data only flows between the connected services and Health Connect on the device. There are no servers of our own, no analytics and no ads.
-- The debug log redacts the token, `Bearer` values and password fields before anything is stored or shared.
+- The debug log redacts tokens, sessions, cookies, email addresses and password fields before anything is stored or shared. Answers from vicoach are never logged.
 - `allowBackup` is off.
 
 ## Structure
 
 ```
 app/src/main/java/gdn/stieglitz/gymsync/
-├── data/        LanistaApi (GraphQL via Ktor), AppStore (DataStore + Keystore),
+├── data/        LanistaApi (GraphQL via Ktor), TechnogymApi, VicoachApi, AppStore (DataStore + Keystore),
 │                Ledger (what was transferred), DebugLog
-├── sync/        TrainingSource (one per service: LanistaSource, TechnogymSource), Mapper and
-│                TechnogymMapper (to Health Connect, pure functions), SyncEngine, SyncWorker (WorkManager),
+├── sync/        TrainingSource (one per service: LanistaSource, TechnogymSource,
+│                VicoachSource), Mapper, TechnogymMapper, VicoachMapper and BodyRecords
+│                (to Health Connect, pure functions), SyncEngine, SyncWorker (WorkManager),
 │                HealthConnectGateway
-└── ui/          Jetpack Compose, Material 3: Overview, Trainings, Settings, Debug
+└── ui/          Jetpack Compose, Material 3: Overview, Trainings, Body, Settings, Debug
 ```
 
 Stack: Kotlin 2.5, AGP 9.5 (built-in Kotlin), Compose BOM 2026.12, Health Connect 1.1, WorkManager 2.12, DataStore 1.3, Ktor 3.6, kotlinx.serialization. Versions live in [gradle/libs.versions.toml](gradle/libs.versions.toml).
@@ -163,7 +167,8 @@ Locally, without these environment variables, `./gradlew assembleRelease` produc
 
 - [docs/API-LANISTA.md](docs/API-LANISTA.md): the Lanista interface used, data model, open questions.
 - [docs/API-TECHNOGYM.md](docs/API-TECHNOGYM.md): the Technogym interface used.
-- [docs/MAPPING.md](docs/MAPPING.md): how Lanista and Technogym data is mapped to Health Connect.
+- [docs/API-VICOACH.md](docs/API-VICOACH.md): the vicoach interface used.
+- [docs/MAPPING.md](docs/MAPPING.md): how the data of the services is mapped to Health Connect.
 - [AGENTS.md](AGENTS.md): conventions for coding agents and contributors.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 - [PLAY.md](PLAY.md): Google Play Console setup, kept for later (the app is on GitHub only for now).
@@ -197,10 +202,11 @@ python3 tools/gen_anim.py app/src/main/res
 
 - Set times are derived. Lanista stores no set duration, and the time zone of `execution_date` is unresolved (see [docs/API-LANISTA.md](docs/API-LANISTA.md#open-questions)).
 - Technogym has not been tested with a real account yet.
+- vicoach names no time zone, so a measurement gets the one of the phone. Whether paging, locked measurements and English texts work as expected has not been seen yet (see [docs/API-VICOACH.md](docs/API-VICOACH.md#open-questions)).
 - Endurance data from Lanista (heart rate, watts, pace) and measurements other than weight have not been tested with real data yet.
 - The release APK is shrunk with R8. Building and signing are verified, but it has not been tried on a device yet. If something is missing, keep rules belong in `app/proguard-rules.pro`.
 - Exercise names come from Lanista in German; segment type labels and the session notes are German regardless of the UI language.
 
 ## License
 
-[MIT](LICENSE). The bundled typeface [Manrope](https://github.com/googlefonts/manrope) is licensed under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/manrope-OFL.txt`). "Lanista" and "Technogym" are names of their respective owners; this project is not affiliated with them.
+[MIT](LICENSE). The bundled typeface [Manrope](https://github.com/googlefonts/manrope) is licensed under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/manrope-OFL.txt`). "Lanista", "Technogym" and "vicoach" are names of their respective owners; this project is not affiliated with them.

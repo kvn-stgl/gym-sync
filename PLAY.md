@@ -1,6 +1,6 @@
 # Google Play: one-time setup
 
-> **Not in use for now.** Gym Sync is distributed only as a signed APK in the GitHub releases. This page and the Play job in the release workflow (skipped without credentials) are kept for a later Play release. Before that, check Technogym's and Lanista's terms of use and the app name: Play's metadata policy may object to third-party brands (Lanista, Technogym) in the title; then use "Gym Sync" alone. There is also an unrelated project called GymSync, so check for conflicts.
+> **Not in use for now.** Gym Sync is distributed only as a signed APK in the GitHub releases. This page and the Play job in the release workflow (skipped without credentials) are kept for a later Play release. Before that, check Technogym's, Lanista's and vicoach's terms of use and the app name: Play's metadata policy may object to third-party brands (Lanista, Technogym) in the title; then use "Gym Sync" alone. There is also an unrelated project called GymSync, so check for conflicts.
 
 What the Play Console asks for Gym Sync and what to answer. The answers follow from the code. Play's forms change from time to time: check the wording in the console against the facts listed here, not the other way round.
 
@@ -14,7 +14,7 @@ What the Play Console asks for Gym Sync and what to answer. The answers follow f
 | Default language | German (de-DE), with English (en-US) as a translation |
 | Contact website | https://kvn-stgl.github.io/gym-sync/ |
 | Privacy policy | https://kvn-stgl.github.io/gym-sync/privacy/ |
-| App access | Needs a Lanista or a Technogym (mywellness) account. Give review a test account or describe the app as "requires an account with a fitness studio that uses Lanista or Technogym". |
+| App access | Needs a Lanista, a Technogym (mywellness) or a vicoach account. Give review a test account or describe the app as "requires an account with a fitness studio that uses Lanista, Technogym or cardioscan (vicoach)". |
 | Ads | No ads |
 
 ## Health Connect declaration
@@ -24,10 +24,12 @@ Play asks for a reason per Health Connect permission. Gym Sync requests:
 | Permission | Why the app needs it |
 |---|---|
 | `WRITE_EXERCISE` | Writes the user's trainings from Lanista and Technogym as exercise sessions (sets as segments). This is the app's core function. |
-| `WRITE_WEIGHT` | Writes the body weight values the user recorded in Lanista. |
+| `WRITE_WEIGHT` | Writes the body weight values the user recorded in Lanista and those of the body measurements from vicoach. |
+| `WRITE_BODY_FAT`, `WRITE_BODY_WATER_MASS`, `WRITE_LEAN_BODY_MASS` | Optional, only asked for when vicoach is connected: writes body fat, body water and fat-free mass of the user's body measurements (cardioscan mescan). |
+| `WRITE_HEART_RATE_VARIABILITY`, `WRITE_OXYGEN_SATURATION` | Optional, only with vicoach: writes the values recorded during the body measurement. |
 | `WRITE_DISTANCE` | Writes distances of endurance exercises (e.g. rowing, treadmill) recorded by the connected services. |
 | `WRITE_ACTIVE_CALORIES_BURNED` | Optional: writes the calories Technogym reports. For Lanista, off by default, an estimate per training day when the user turns it on in the settings. |
-| `WRITE_HEART_RATE`, `WRITE_POWER`, `WRITE_SPEED` | Optional, only asked for when Technogym is connected: writes what the cardio machine recorded during the workout. |
+| `WRITE_HEART_RATE`, `WRITE_POWER`, `WRITE_SPEED` | Optional, only asked for when Technogym is connected: writes what the cardio machine recorded during the workout. `WRITE_HEART_RATE` also with vicoach: the heart rate of the body measurement. |
 | `WRITE_STEPS` | Optional, only with Technogym: writes the step cadence of steppers, treadmills and similar machines (Health Connect has no separate permission for it). |
 | `WRITE_ELEVATION_GAINED`, `WRITE_FLOORS_CLIMBED` | Optional, only with Technogym: writes ascent and floors of cardio machines. |
 | `READ_WEIGHT` | Optional: shows the latest body weight in the overview and uses it for the optional calorie estimate. |
@@ -42,6 +44,8 @@ Facts for the form:
 - **No data reaches the developer.** The app has no backend, no analytics, no crash reporting and no ads SDK.
 - **Lanista login:** email and password go to Lanista (`mobile.lanista-training.com`) over HTTPS, only to log in. The password is not stored. The app keeps Lanista's login token, encrypted with a key in the Android Keystore.
 - **Technogym login:** email and password go to Technogym (`core.mywellness.com`, `services.mywellness.com`) over HTTPS, only to log in. Because that login lasts one hour, both are stored on the device after explicit consent, encrypted with a key in the Android Keystore.
+- **vicoach login:** email and password go to vicoach (`vicoach.io`, `auth.vicoach.io`) over HTTPS, only to log in. The password is not stored. The app keeps the login session, encrypted with a key in the Android Keystore.
+- **Body measurements** come from `api.vicoach.io` and `result-api.vicoach.io`. Values Health Connect cannot take (such as muscle mass per region, visceral fat, biological age) and the texts of vicoach stay in the app's private storage, only to show them, and are deleted when vicoach is disconnected.
 - **Training data** comes from the user's own accounts at these services and is written to Health Connect on the device. It does not leave the device by any other way.
 - **On the device:** the record of transferred trainings also holds the course of heart rate, power and similar values of a cardio machine, for the graph in the training details. It does not leave the device.
 - **Installed apps:** the app only checks whether its predecessor (`gdn.stieglitz.lanistasync`) is installed, to avoid duplicate trainings. The result is neither stored nor sent.
@@ -49,7 +53,7 @@ Facts for the form:
 - **Deletion:** disconnecting a service removes its login and, if the user chooses so, the records written for it; uninstalling removes all app data. Data written to Health Connect can be deleted there (or for the app's own records, from the app).
 - **Backups:** off (`android:allowBackup="false"`), so token and password never end up in a cloud backup.
 
-Under Play's definitions, data sent to a third party on the user's request to provide the feature they asked for (here: logging in to the user's own Lanista or Technogym account) may still count as "shared" or "collected". Answer according to the current help text in the console; the facts above do not change.
+Under Play's definitions, data sent to a third party on the user's request to provide the feature they asked for (here: logging in to the user's own Lanista, Technogym or vicoach account) may still count as "shared" or "collected". Answer according to the current help text in the console; the facts above do not change.
 
 ## Content rating and audience
 
