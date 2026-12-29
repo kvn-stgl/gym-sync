@@ -60,6 +60,8 @@ sdkmanager "platforms;android-37.2"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+A debug build is an app of its own, "Gym Sync (debug)" with an amber icon, next to the released one. Both have their own login and settings; if both sync, everything is in Health Connect twice.
+
 Android Studio creates `local.properties` with `sdk.dir=...`. Without Android Studio, the `ANDROID_HOME` environment variable is enough.
 
 ## Usage

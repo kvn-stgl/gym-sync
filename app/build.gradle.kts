@@ -38,6 +38,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // For Android another app, so a test build can be installed next to the release and
+            // never touches its data. Its name and icon are in src/debug.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
