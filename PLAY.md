@@ -12,8 +12,8 @@ What the Play Console asks for Gym Sync and what to answer. The answers follow f
 | Package | `gdn.stieglitz.gymsync` (0.1 was `gdn.stieglitz.lanistasync`; see README) |
 | Category | Health & Fitness |
 | Default language | German (de-DE), with English (en-US) as a translation |
-| Contact website | https://kvn-stgl.github.io/lanista-sync/ |
-| Privacy policy | https://kvn-stgl.github.io/lanista-sync/privacy/ |
+| Contact website | https://kvn-stgl.github.io/gym-sync/ |
+| Privacy policy | https://kvn-stgl.github.io/gym-sync/privacy/ |
 | App access | Needs a Lanista or a Technogym (mywellness) account. Give review a test account or describe the app as "requires an account with a fitness studio that uses Lanista or Technogym". |
 | Ads | No ads |
 

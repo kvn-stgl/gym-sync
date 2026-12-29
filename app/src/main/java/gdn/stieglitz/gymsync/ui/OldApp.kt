@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import gdn.stieglitz.gymsync.R
 import gdn.stieglitz.gymsync.ui.theme.spacing
 
-private const val URL_MOVING = "https://github.com/kvn-stgl/lanista-sync#moving-from-lanista-sync"
+private const val URL_MOVING = "https://github.com/kvn-stgl/gym-sync#moving-from-lanista-sync"
 
 /** Takes the place of the sync status on the overview: nothing is synced while the old app is installed. */
 @Composable

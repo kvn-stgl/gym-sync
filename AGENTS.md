@@ -70,7 +70,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 
 ## Data and compatibility
 
-- Until 0.1 the app was called Lanista Sync, with the `applicationId` `gdn.stieglitz.lanistasync`. Since 0.2 it is `gdn.stieglitz.gymsync`: for Android another app, which cannot read the data of the old one or change its records. Never change the `applicationId`, the signing key, the DataStore name `gym_sync` or the WorkManager names again: that would break updates or lose data. Only the repository and site address and the signing key alias keep the old name.
+- Until 0.1 the app was called Lanista Sync, with the `applicationId` `gdn.stieglitz.lanistasync`. Since 0.2 it is `gdn.stieglitz.gymsync`: for Android another app, which cannot read the data of the old one or change its records. Never change the `applicationId`, the signing key, the DataStore name `gym_sync` or the WorkManager names again: that would break updates or lose data. Only the signing key alias keeps the old name; the repository and the site have been called `gym-sync` since December 2026.
 - `clientRecordId` prefixes (`lanista-day-`, `lanista-dist-`, `lanista-weight-`, `lanista-kcal-`, `technogym-`) identify the app's own records in Health Connect. Never change them: the app could no longer update or delete what it wrote before.
 - The app only ever deletes records whose `clientRecordId` it wrote itself.
 - Token, sync state and exercise names are stored per source (`SourceId.storageKey`), the ledger is shared (`SourceId.ledgerKey`). Lanista uses the bare names and keys from 0.1, and is the default where stored data names no source. Never rename a `SourceId`.
