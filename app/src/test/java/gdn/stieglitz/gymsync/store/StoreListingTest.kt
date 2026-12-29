@@ -117,11 +117,11 @@ class StoreListingTest {
 
     @Test
     @Config(qualifiers = "w1024dp-h500dp-mdpi")
-    fun feature_graphic_de() = featureGraphic("de-DE", "Lanista und Technogym nach Health Connect", "Automatisch, nachvollziehbar, ohne Werbung.")
+    fun feature_graphic_de() = featureGraphic("de-DE", "Lanista, Technogym und vicoach nach Health Connect", "Automatisch, nachvollziehbar, ohne Werbung.")
 
     @Test
     @Config(qualifiers = "w1024dp-h500dp-mdpi")
-    fun feature_graphic_en() = featureGraphic("en-US", "Lanista and Technogym to Health Connect", "Automatic, transparent, no ads.")
+    fun feature_graphic_en() = featureGraphic("en-US", "Lanista, Technogym and vicoach to Health Connect", "Automatic, transparent, no ads.")
 
     private fun featureGraphic(locale: String, headline: String, tagline: String) {
         compose.setContent {
@@ -174,7 +174,7 @@ class StoreListingTest {
             { TrainingsContent(ledger, debugMode = false) },
             { DayDetail(day, debugMode = false) },
             { OnboardingContent(HealthConnectGateway.Availability.AVAILABLE, permissionsOk = false, services = connected,
-                onConnect = {}, onGrantPermissions = {}, onFinish = {}, initialPage = 3) },
+                onConnect = {}, onGrantPermissions = {}, onFinish = {}, initialPage = 4) },
             { SettingsContent(settings, SettingsActions()) },
         )
         // One setContent per test is allowed; the screens take turns in it

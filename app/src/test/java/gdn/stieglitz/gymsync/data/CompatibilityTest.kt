@@ -30,8 +30,20 @@ class CompatibilityTest {
         assertTrue(report.sources.isEmpty())
     }
 
+    @Test fun `data of 0_3 without body measurements reads and is not written again`() {
+        val ledger = LanistaApi.json.decodeFromString<Ledger>("""{"days":{"2026-12-15":{"day":"2026-12-15","status":"SYNCED","syncedAtMs":1,"exercises":[]}},"version":3}""")
+        assertTrue(ledger.measurements.isEmpty())
+        assertTrue(ledger.outdatedSources().isEmpty())
+        val state = LanistaApi.json.decodeFromString<SyncState>("""{"days":{"2026-12-15":"s"},"weights":{},"extras":{"a":["heartRate:technogym-hr-1"]}}""")
+        assertTrue(state.measurements.isEmpty())
+        val report = LanistaApi.json.decodeFromString<SyncReport>("""{"finishedAtEpochMs":1,"ok":true,"outcome":"SUCCESS",
+            "counts":{"daysWritten":1,"daysDeleted":0,"daysUnchanged":2,"weightsWritten":0,"weightsDeleted":0,"daysSkipped":0}}""")
+        assertEquals(0, report.counts!!.measurementsWritten)
+    }
+
     @Test fun `storage keys of Lanista are the ones from 0_1`() {
         assertEquals("sync_state", SourceId.LANISTA.storageKey("sync_state"))
         assertEquals("sync_state_technogym", SourceId.TECHNOGYM.storageKey("sync_state"))
+        assertEquals("sync_state_vicoach", SourceId.VICOACH.storageKey("sync_state"))
     }
 }

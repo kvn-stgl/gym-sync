@@ -11,6 +11,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Surface
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
+import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.ThemeMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,12 +37,18 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +126,7 @@ private enum class Root { LOADING, ONBOARDING, APP }
 enum class Tab(@StringRes val title: Int, val icon: ImageVector) {
     OVERVIEW(R.string.tab_overview, Icons.Filled.Home),
     TRAININGS(R.string.tab_trainings, Icons.Filled.DateRange),
+    BODY(R.string.tab_body, Icons.Filled.Person),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
     DEBUG(R.string.tab_debug, Icons.Filled.Build),
 }
@@ -127,10 +137,47 @@ private fun AppRoot(vm: MainViewModel) {
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.OVERVIEW) }
     LaunchedEffect(debugMode) { if (!debugMode && tab == Tab.DEBUG) tab = Tab.SETTINGS }
-    val tabs = Tab.entries.filter { it != Tab.DEBUG || debugMode }
+    val ledger by vm.ledger.collectAsStateWithLifecycle()
+    val services by vm.services.collectAsStateWithLifecycle()
+    // Only for those who have body measurements, or will get some
+    val showBody = ledger.measurements.isNotEmpty() || SourceId.VICOACH in services.orEmpty().connected()
+    LaunchedEffect(showBody) { if (!showBody && tab == Tab.BODY) tab = Tab.OVERVIEW }
+    val tabs = Tab.entries.filter { (it != Tab.DEBUG || debugMode) && (it != Tab.BODY || showBody) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val saveableState = rememberSaveableStateHolder()
 
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = openId?.let { ledger.measurements[it] }
+    AnimatedContent(open, transitionSpec = { Motion.sharedAxisX<LedgerMeasurement?>(targetState != null)(this) }, contentKey = { it?.ledgerId }, label = "measurement") { m ->
+        if (m != null) MeasurementPage(m, ledger.measurementsByTime()) { openId = null }
+        else Tabs(vm, tabs, tab, { tab = it }, scroll, saveableState) { openId = it.ledgerId }
+    }
+}
+
+/** A measurement on a page of its own, because it has more to show than fits a sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MeasurementPage(m: LedgerMeasurement, all: List<LedgerMeasurement>, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.body_title)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+        )
+    }) { inner -> MeasurementContent(m, all, Modifier.padding(inner)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Tabs(
+    vm: MainViewModel,
+    tabs: List<Tab>,
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    scroll: TopAppBarScrollBehavior,
+    saveableState: SaveableStateHolder,
+    onMeasurement: (LedgerMeasurement) -> Unit,
+) {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -145,7 +192,7 @@ private fun AppRoot(vm: MainViewModel) {
                 tabs.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = { tab = t },
+                        onClick = { onTab(t) },
                         icon = { Icon(t.icon, contentDescription = null) },
                         label = { Text(stringResource(t.title)) },
                     )
@@ -158,8 +205,9 @@ private fun AppRoot(vm: MainViewModel) {
             // Keeps each tab's saveable state (scroll position, shown flags) across switches
             saveableState.SaveableStateProvider(t) {
                 when (t) {
-                    Tab.OVERVIEW -> OverviewScreen(vm, openTrainings = { tab = Tab.TRAININGS })
+                    Tab.OVERVIEW -> OverviewScreen(vm, openTrainings = { onTab(Tab.TRAININGS) }, openMeasurement = onMeasurement)
                     Tab.TRAININGS -> TrainingsScreen(vm)
+                    Tab.BODY -> BodyScreen(vm, onMeasurement)
                     Tab.SETTINGS -> SettingsScreen(vm)
                     Tab.DEBUG -> DebugScreen(vm)
                 }

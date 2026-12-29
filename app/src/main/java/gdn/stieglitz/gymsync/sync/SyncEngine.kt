@@ -13,8 +13,10 @@ import gdn.stieglitz.gymsync.data.Duplicates
 import gdn.stieglitz.gymsync.data.Ledger
 import gdn.stieglitz.gymsync.data.LedgerCalories
 import gdn.stieglitz.gymsync.data.LedgerDay
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.LedgerWeight
+import gdn.stieglitz.gymsync.data.MeasurementState
 import gdn.stieglitz.gymsync.data.NoDebug
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.SyncCounts
@@ -34,7 +36,13 @@ import kotlin.reflect.KClass
 /** What the engine and the sources need to store and read; replaced by a fake in tests. */
 interface SyncStorage {
     suspend fun token(source: SourceId): String?
-    suspend fun clearToken(source: SourceId)
+    /** @param only if given, the login is only dropped if it is still this one */
+    suspend fun clearToken(source: SourceId, only: String? = null)
+    /**
+     * Stores a renewed login, but only in place of [old]: false if that is no longer the stored one,
+     * because the user disconnected the service or logged in again in the meantime.
+     */
+    suspend fun replaceToken(source: SourceId, old: String, new: String): Boolean
     suspend fun syncState(source: SourceId): SyncState
     suspend fun saveSyncState(source: SourceId, state: SyncState)
     suspend fun exerciseNames(source: SourceId): Map<String, String>
@@ -69,6 +77,11 @@ data class SyncResult(
     val preview: Ledger? = null,
     /** Days whose data could not be mapped; everything else was still transferred */
     val daysSkipped: Int = 0,
+    val measurementsWritten: Int = 0,
+    val measurementsDeleted: Int = 0,
+    val measurementsUnchanged: Int = 0,
+    val measurementsSkipped: Int = 0,
+    val measurementsLocked: Int = 0,
 ) {
     operator fun plus(o: SyncResult) = SyncResult(
         daysWritten = daysWritten + o.daysWritten,
@@ -77,15 +90,23 @@ data class SyncResult(
         weightsDeleted = weightsDeleted + o.weightsDeleted,
         daysUnchanged = daysUnchanged + o.daysUnchanged,
         requests = requests + o.requests,
-        preview = if (preview == null) o.preview else Ledger(preview.days + o.preview?.days.orEmpty(), preview.weights + o.preview?.weights.orEmpty()),
+        preview = if (preview == null) o.preview else Ledger(preview.days + o.preview?.days.orEmpty(), preview.weights + o.preview?.weights.orEmpty(),
+            measurements = preview.measurements + o.preview?.measurements.orEmpty()),
         daysSkipped = daysSkipped + o.daysSkipped,
+        measurementsWritten = measurementsWritten + o.measurementsWritten,
+        measurementsDeleted = measurementsDeleted + o.measurementsDeleted,
+        measurementsUnchanged = measurementsUnchanged + o.measurementsUnchanged,
+        measurementsSkipped = measurementsSkipped + o.measurementsSkipped,
+        measurementsLocked = measurementsLocked + o.measurementsLocked,
     )
 
-    fun counts() = SyncCounts(daysWritten, daysDeleted, daysUnchanged, weightsWritten, weightsDeleted, daysSkipped)
+    fun counts() = SyncCounts(daysWritten, daysDeleted, daysUnchanged, weightsWritten, weightsDeleted, daysSkipped,
+        measurementsWritten, measurementsDeleted, measurementsUnchanged, measurementsSkipped, measurementsLocked)
 
     /** For the debug log; the UI builds its own localized text from [counts]. */
     fun summary() = "days written=$daysWritten deleted=$daysDeleted unchanged=$daysUnchanged skipped=$daysSkipped, " +
-        "weights written=$weightsWritten deleted=$weightsDeleted"
+        "weights written=$weightsWritten deleted=$weightsDeleted, measurements written=$measurementsWritten deleted=$measurementsDeleted " +
+        "unchanged=$measurementsUnchanged skipped=$measurementsSkipped locked=$measurementsLocked"
 }
 
 /** Calorie estimate: off, or on with the weight from Health Connect (null = none found). */
@@ -124,11 +145,13 @@ class SyncEngine(
         calories: CalorieMode = CalorieMode.Off,
         /** Limits [force] to these sources; null = all */
         forceOnly: Set<SourceId>? = null,
+        /** Not read this time, for example because Health Connect permissions are missing */
+        skip: Set<SourceId> = emptySet(),
     ): RunResult = lock.withLock {
         // Preferred sources first, so the others already see which of their workouts are duplicates
         val ordered = sources.sortedByDescending { it.id.rank }
         val released = ordered.associateWith { released(it) }
-        val runs = ordered.mapNotNull {
+        val runs = ordered.filter { it.id !in skip }.mapNotNull {
             runSource(it, windowDays, dryRun || (force && (forceOnly == null || it.id in forceOnly)), dryRun, calories)
         }.map { run ->
             // What a later source did can release a workout that was still held when this one ran
@@ -238,13 +261,15 @@ class SyncEngine(
                 if (state.weights.isNotEmpty()) add(WeightRecord::class)
                 if (state.calories.isNotEmpty()) add(ActiveCaloriesBurnedRecord::class)
                 state.extras.values.flatten().forEach { add(ExtraRecords.type(it)) }
+                state.measurements.values.forEach { m -> m.records.forEach { add(ExtraRecords.type(it)) } }
             }
             val denied = types.filterNot { health.canWrite(it) }
             if (denied.isNotEmpty()) throw DeleteNotAllowedException(denied.map { it.simpleName.orEmpty() })
         }
         // If deleting stops halfway, these no longer match, so the next sync writes everything again
         storage.saveSyncState(source.id, state.copy(days = state.days.mapValues { DELETING },
-            weights = state.weights.mapValues { (_, sig) -> sig.substringBefore("|") + "|" + DELETING }))
+            weights = state.weights.mapValues { (_, sig) -> sig.substringBefore("|") + "|" + DELETING },
+            measurements = state.measurements.mapValues { it.value.copy(signature = DELETING) }))
         val sessions = state.days.keys.map(source::sessionId)
         val distances = state.distanceIds.values.flatten()
         val weights = state.weights.keys.map(source::weightId)
@@ -257,15 +282,31 @@ class SyncEngine(
         val (extras, keptExtras) = state.extras.mapValues { (_, refs) -> refs.partition { health.canWrite(ExtraRecords.type(it)) } }
             .let { split -> split.values.flatMap { it.first } to split.mapValues { it.value.second }.filterValues { it.isNotEmpty() } }
         deleteExtras(extras)
+        val (values, keptValues) = state.measurements.mapValues { (_, m) -> m.records.partition { health.canWrite(ExtraRecords.type(it)) } }
+            .let { split -> split.values.flatMap { it.first } to split.mapValues { it.value.second }.filterValues { it.isNotEmpty() } }
+        deleteExtras(values)
         val keptCalories = if (keepKcal) state.calories else emptyMap()
         storage.saveSyncState(source.id, SyncState(calories = keptCalories, extras = keptExtras,
-            dates = state.dates.filterKeys { it in keptCalories || it in keptExtras }))
+            dates = state.dates.filterKeys { it in keptCalories || it in keptExtras },
+            measurements = keptValues.mapValues { MeasurementState(DELETING, it.value) }))
         val rest = storage.ledger().without(source.id)
-        storage.saveLedger(if (rest.days.isEmpty() && rest.weights.isEmpty()) Ledger() else rest)
-        val n = sessions.size + distances.size + weights.size + extras.size + if (keepKcal) 0 else kcal.size
+        storage.saveLedger(if (rest.days.isEmpty() && rest.weights.isEmpty() && rest.measurements.isEmpty()) Ledger() else rest)
+        val n = sessions.size + distances.size + weights.size + extras.size + values.size + if (keepKcal) 0 else kcal.size
         debug.log(DebugCategory.HEALTH, "${source.id}: reset, deleted $n own records" +
-            if (keepKcal || keptExtras.isNotEmpty()) ", kept ${keptCalories.size + keptExtras.values.sumOf { it.size }} (no write permission)" else "")
+            if (keepKcal || keptExtras.isNotEmpty() || keptValues.isNotEmpty())
+                ", kept ${keptCalories.size + (keptExtras.values + keptValues.values).sumOf { it.size }} (no write permission)" else "")
         return n
+    }
+
+    /**
+     * Forgets the values of the body measurements the app keeps to show them, after the user
+     * disconnected [source] but left its records in Health Connect. The state still knows those
+     * records, so a later login goes on with them instead of writing duplicates.
+     */
+    suspend fun forgetMeasurements(source: SourceId) = lock.withLock {
+        val ledger = storage.ledger()
+        val rest = ledger.measurements.filterValues { it.source != source }
+        if (rest.size < ledger.measurements.size) storage.saveLedger(ledger.copy(measurements = rest))
     }
 
     private suspend fun deleteExtras(refs: List<String>) = refs.groupBy(ExtraRecords::type, ExtraRecords::id)
@@ -298,6 +339,7 @@ class SyncEngine(
                 batch = sync(source, session, overview, start, today, force, dryRun, calories, released, done)
                 result += batch.result
             }
+            result += syncMeasurements(source, session, force && !dryRun, dryRun)
             result = result.copy(requests = session.requests)
             debug.log(DebugCategory.ENGINE, "${source.id}: end, ${result.summary()}, ${session.requests} requests")
             SourceRun(source.id, result)
@@ -597,12 +639,102 @@ class SyncEngine(
         if (allDeletes.isNotEmpty()) debug.log(DebugCategory.HEALTH, "deleteRecords: ${allDeletes.size} Records", allDeletes.joinToString("\n"))
         // A date is needed as long as the workout or a record of it (kept without write permission) is remembered
         val dates = newDates.filterKeys { it in newDays || it in newCalories || it in newExtras || it in newHeld }
-        storage.saveSyncState(source.id, SyncState(newDays, newDistances, newWeights, newCalories, dates, newExtras, newLeftOut.filterKeys { it in newDays }, newHeld))
+        storage.saveSyncState(source.id, SyncState(newDays, newDistances, newWeights, newCalories, dates, newExtras, newLeftOut.filterKeys { it in newDays }, newHeld,
+            state.measurements))
         // Another source may still have to rewrite its old entries
-        storage.saveLedger(Ledger(ledgerDays, ledgerWeights, Ledger.CURRENT_VERSION, if (more) outdated else outdated - source.id))
+        storage.saveLedger(Ledger(ledgerDays, ledgerWeights, Ledger.CURRENT_VERSION, if (more) outdated else outdated - source.id, oldLedger.measurements))
 
         // The last batch goes through all workouts, so only that one counts the unchanged
         return Batch(SyncResult(written, deletedDays, weightsWritten, deleteWeights.size, if (more) 0 else unchanged, daysSkipped = skipped), more)
+    }
+
+    /**
+     * Body measurements: all of them, however old, because they are few and far between. Each one is
+     * stored as soon as it is written, so nothing is lost if the run is stopped.
+     */
+    private suspend fun syncMeasurements(source: TrainingSource, session: SourceSession, force: Boolean, dryRun: Boolean): SyncResult {
+        val items = session.measurements() ?: return SyncResult(0, 0, 0, 0, 0)
+        debug.log(DebugCategory.ENGINE, "${source.id}: ${items.size} body measurements listed")
+        val now = clock.millis()
+        val writable = mutableMapOf<KClass<out Record>, Boolean>()
+        suspend fun canWrite(type: KClass<out Record>) = writable.getOrPut(type) { health.canWrite(type) }
+        val preview = mutableMapOf<String, LedgerMeasurement>()
+        var written = 0
+        var unchanged = 0
+        var skipped = 0
+        var locked = 0
+
+        for (item in items.sortedByDescending { it.time }) {
+            val key = source.id.ledgerKey(item.id)
+            // The user has disconnected the service: nothing more is written, and nothing counts as deleted
+            if (!dryRun && storage.token(source.id) == null) return SyncResult(0, 0, 0, 0, 0,
+                measurementsWritten = written, measurementsUnchanged = unchanged, measurementsSkipped = skipped, measurementsLocked = locked)
+            val old = storage.syncState(source.id).measurements[item.id]
+            // What is stored is enough, also to add a type that was not allowed so far
+            val known = storage.ledger().measurements[key]?.takeIf { !force && old?.signature == item.signature }
+            if (!dryRun && known != null && old?.leftOut.orEmpty().none { canWrite(ExtraRecords.types.getValue(it)) }) { unchanged++; continue }
+            val values = known ?: try {
+                session.measurement(item, zone, now)
+            } catch (_: MeasurementLockedException) {
+                // What was written before stays, here and below
+                locked++; debug.log(DebugCategory.ENGINE, "${source.id}: a measurement is locked by the service"); continue
+            } catch (e: IllegalArgumentException) {
+                skipped++; debug.log(DebugCategory.ENGINE, "${source.id}: measurement skipped, cannot be read", e.message, error = true); continue
+            } catch (e: IllegalStateException) {
+                currentCoroutineContext().ensureActive() // a CancellationException is one of these
+                skipped++; debug.log(DebugCategory.ENGINE, "${source.id}: measurement skipped, cannot be read", e.message, error = true); continue
+            }
+            val records = BodyRecords.map(values, now, source.measuringDevice) { type -> source.measurementId(type, item.id) }
+            if (dryRun) {
+                preview[key] = values.copy(status = LedgerStatus.PREVIEW, syncedAtMs = now, inHealthConnect = records.map(ExtraRecords::name).toSet())
+                written++
+                continue
+            }
+            val (allowed, notAllowed) = records.partition { canWrite(it::class) }
+            val refs = allowed.map(ExtraRecords::ref)
+            // A value that is gone; without write permission its record stays, and stays in the state
+            val (gone, stuck) = (old?.records.orEmpty() - refs.toSet()).partition { canWrite(ExtraRecords.type(it)) }
+            suspend fun remember(m: MeasurementState) {
+                val state = storage.syncState(source.id)
+                storage.saveSyncState(source.id, state.copy(measurements = state.measurements + (item.id to m)))
+            }
+            // Before writing: if the run is stopped halfway, the app still knows every record it may have written
+            remember(MeasurementState(DELETING, (old?.records.orEmpty() + refs).distinct(), old?.leftOut.orEmpty()))
+            try {
+                if (allowed.isNotEmpty()) health.upsert(allowed)
+            } catch (e: IllegalArgumentException) {
+                // Health Connect refuses a value: the other measurements still count
+                skipped++; debug.log(DebugCategory.HEALTH, "${source.id}: measurement refused by Health Connect", e.javaClass.simpleName, error = true); continue
+            }
+            deleteExtras(gone)
+            debug.log(DebugCategory.HEALTH, "${source.id}: measurement written, ${allowed.size} records, ${notAllowed.size} types not allowed, ${gone.size} deleted")
+            val ledger = storage.ledger()
+            storage.saveLedger(ledger.copy(measurements = ledger.measurements + (key to values.copy(
+                status = LedgerStatus.SYNCED, syncedAtMs = now, inHealthConnect = (refs + stuck).map { it.substringBefore(':') }.toSet()))))
+            // Last: only now the measurement counts as done
+            remember(MeasurementState(item.signature, refs + stuck, notAllowed.map(ExtraRecords::name).toSet()))
+            written++
+        }
+        if (dryRun) return SyncResult(0, 0, 0, 0, 0, preview = Ledger(measurements = preview),
+            measurementsWritten = written, measurementsSkipped = skipped, measurementsLocked = locked)
+
+        // The list is complete, or the source would have thrown: what is missing was deleted there
+        val listed = items.map { it.id }.toSet()
+        var deleted = 0
+        for ((id, m) in storage.syncState(source.id).measurements) {
+            if (id in listed) continue
+            val (gone, stuck) = m.records.partition { canWrite(ExtraRecords.type(it)) }
+            deleteExtras(gone)
+            val state = storage.syncState(source.id)
+            storage.saveSyncState(source.id, state.copy(measurements =
+                if (stuck.isEmpty()) state.measurements - id else state.measurements + (id to MeasurementState(DELETING, stuck))))
+            if (m.signature != DELETING || gone.isNotEmpty()) deleted++
+        }
+        val ledger = storage.ledger()
+        val rest = ledger.measurements.filterValues { it.source != source.id || it.id in listed }
+        if (rest.size < ledger.measurements.size) storage.saveLedger(ledger.copy(measurements = rest))
+        return SyncResult(0, 0, 0, 0, 0, measurementsWritten = written, measurementsDeleted = deleted, measurementsUnchanged = unchanged,
+            measurementsSkipped = skipped, measurementsLocked = locked)
     }
 
     companion object {
@@ -612,7 +744,7 @@ class SyncEngine(
         /** Workouts per batch. One can take a handful of requests with a pause before each. */
         const val BATCH = 20
 
-        /** In place of a fingerprint while records are being deleted; matches none */
+        /** In place of a fingerprint while records are being written or deleted; matches none */
         private const val DELETING = "deleting"
     }
 }

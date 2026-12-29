@@ -69,7 +69,7 @@ import gdn.stieglitz.gymsync.sync.SourcePermissions
 import gdn.stieglitz.gymsync.ui.theme.spacing
 
 /*
- * Everything about connecting services (Lanista, Technogym): login form, details and
+ * Everything about connecting services (Lanista, Technogym, vicoach): login form, details and
  * disconnecting. Used by the guide, the settings and the overview.
  */
 
@@ -89,12 +89,14 @@ fun Map<SourceId, ServiceUi>.connected(): Set<SourceId> = filterValues { it.stat
 val SourceId.nameRes: Int get() = when (this) {
     SourceId.LANISTA -> R.string.service_lanista
     SourceId.TECHNOGYM -> R.string.service_technogym
+    SourceId.VICOACH -> R.string.service_vicoach
 }
 
 @get:StringRes
 private val SourceId.dataRes: Int get() = when (this) {
     SourceId.LANISTA -> R.string.service_data_lanista
     SourceId.TECHNOGYM -> R.string.service_data_technogym
+    SourceId.VICOACH -> R.string.service_data_vicoach
 }
 
 /** First letter of the service in a circle: the app has no right to use the logos. */
@@ -104,10 +106,11 @@ fun ServiceBadge(source: SourceId, size: Dp, modifier: Modifier = Modifier) {
     val (bg, fg) = when (source) {
         SourceId.LANISTA -> scheme.primaryContainer to scheme.onPrimaryContainer
         SourceId.TECHNOGYM -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        SourceId.VICOACH -> scheme.secondaryContainer to scheme.onSecondaryContainer
     }
     Box(modifier.size(size).clip(CircleShape).background(bg).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         Text(
-            stringResource(source.nameRes).take(1),
+            stringResource(source.nameRes).take(1).uppercase(),
             style = if (size > 64.dp) MaterialTheme.typography.displayMedium else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = fg,
         )
@@ -246,6 +249,7 @@ fun LoginContent(source: SourceId, state: LoginState, onLogin: OnLogin) {
             if (state is LoginState.Running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             else Text(stringResource(R.string.connect))
         }
+        if (source == SourceId.VICOACH) Text(stringResource(R.string.unofficial_hint, name), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         Text(
             stringResource(if (storesPassword) R.string.login_privacy_stored else R.string.login_privacy, name),
             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
@@ -296,6 +300,7 @@ fun ServiceDetail(source: SourceId, ui: ServiceUi, actions: ServiceActions, onDi
         }
         SectionTitle(stringResource(R.string.service_data_title))
         Text(stringResource(source.dataRes), style = MaterialTheme.typography.bodyMedium)
+        if (source == SourceId.VICOACH) Text(stringResource(R.string.unofficial_hint, name), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         AnimatedVisibility(ui.permissionsMissing && ui.state == ServiceState.CONNECTED) {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(stringResource(R.string.service_permissions_missing_text), style = MaterialTheme.typography.bodyMedium, color = scheme.error)
@@ -304,7 +309,7 @@ fun ServiceDetail(source: SourceId, ui: ServiceUi, actions: ServiceActions, onDi
         }
         TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.disconnect), color = scheme.error) }
     }
-    if (confirm) DisconnectDialog(name, onDismiss = { confirm = false }) { deleteData ->
+    if (confirm) DisconnectDialog(source, onDismiss = { confirm = false }) { deleteData ->
         confirm = false
         onDismiss()
         actions.onDisconnect(source, deleteData)
@@ -312,14 +317,16 @@ fun ServiceDetail(source: SourceId, ui: ServiceUi, actions: ServiceActions, onDi
 }
 
 @Composable
-private fun DisconnectDialog(name: String, onDismiss: () -> Unit, onConfirm: (deleteData: Boolean) -> Unit) {
+private fun DisconnectDialog(source: SourceId, onDismiss: () -> Unit, onConfirm: (deleteData: Boolean) -> Unit) {
+    val name = stringResource(source.nameRes)
     var deleteData by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.disconnect_title, name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
-                Text(stringResource(R.string.disconnect_text, name))
+                // The values the app keeps to show them go in any case
+                Text(stringResource(if (source == SourceId.VICOACH) R.string.disconnect_text_body else R.string.disconnect_text, name))
                 Column(Modifier.selectableGroup()) {
                     listOf(false to R.string.disconnect_keep, true to R.string.disconnect_delete).forEach { (value, label) ->
                         RadioRow(stringResource(label), selected = deleteData == value) { deleteData = value }

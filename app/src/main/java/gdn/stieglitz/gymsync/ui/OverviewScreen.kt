@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gdn.stieglitz.gymsync.R
 import gdn.stieglitz.gymsync.data.Ledger
 import gdn.stieglitz.gymsync.data.DuplicateChoice
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.LedgerWeight
 import gdn.stieglitz.gymsync.data.ServiceState
@@ -124,6 +125,7 @@ sealed interface WeightTile {
 class OverviewActions(
     val onSync: () -> Unit = {},
     val onOpenTrainings: () -> Unit = {},
+    val onOpenMeasurement: (LedgerMeasurement) -> Unit = {},
     val onGrantPermissions: () -> Unit = {},
     val onReadWeight: () -> Unit = {},
     val onLogin: (SourceId) -> Unit = {},
@@ -131,7 +133,7 @@ class OverviewActions(
 )
 
 @Composable
-fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit) {
+fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement: (LedgerMeasurement) -> Unit) {
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
@@ -170,6 +172,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit) {
         OverviewActions(
             onSync = { vm.syncNow() },
             onOpenTrainings = openTrainings,
+            onOpenMeasurement = openMeasurement,
             onGrantPermissions = { permissions.launch(SourcePermissions.requested(services.connected())) },
             onReadWeight = { permissions.launch(setOf(HealthConnectGateway.READ_WEIGHT)) },
             onLogin = login,
@@ -203,6 +206,12 @@ fun OverviewContent(ui: OverviewUi, actions: OverviewActions, modifier: Modifier
         } else if (ui.availability == HealthConnectGateway.Availability.AVAILABLE) {
             // Body weight comes from Health Connect and does not need any transferred training
             Row { WeightStatTile(ui.weight, actions.onReadWeight) }
+        }
+
+        // ---- Latest body measurement ----
+        ui.ledger.measurementsByTime().firstOrNull()?.let {
+            SectionTitle(stringResource(R.string.body_latest))
+            MeasurementCard(it) { actions.onOpenMeasurement(it) }
         }
 
         // ---- Latest trainings ----

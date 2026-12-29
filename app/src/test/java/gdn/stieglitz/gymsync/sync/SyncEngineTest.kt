@@ -92,7 +92,12 @@ class FakeStorage : SyncStorage {
     val choices = mutableMapOf<String, gdn.stieglitz.gymsync.data.DuplicateChoice>()
     override suspend fun duplicateChoices() = choices
     override suspend fun token(source: SourceId) = tokens[source]
-    override suspend fun clearToken(source: SourceId) { tokens.remove(source) }
+    override suspend fun clearToken(source: SourceId, only: String?) { if (only == null || tokens[source] == only) tokens.remove(source) }
+    override suspend fun replaceToken(source: SourceId, old: String, new: String): Boolean {
+        if (tokens[source] != old) return false
+        tokens[source] = new
+        return true
+    }
     override suspend fun syncState(source: SourceId) = states[source] ?: SyncState()
     /** Stops the run at the n-th save of holdDuplicates (marker, ledger, state), as if the app was closed; 0 = never */
     var stopAtDuplicateSave = 0
@@ -117,6 +122,10 @@ class FakeStorage : SyncStorage {
 class FakeHealth : HealthWriter {
     /** Types without write permission; delete/upsert on them throws a SecurityException like Health Connect */
     val denied = mutableSetOf<KClass<out Record>>()
+    /** Records Health Connect does not take */
+    val refused = mutableSetOf<String>()
+    /** The run ends right after the records have arrived */
+    var stopAfterUpsert = false
     /** If set, upsert waits for it (for the concurrency test) */
     var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     /** Completed as soon as upsert waits at the gate */
@@ -128,7 +137,9 @@ class FakeHealth : HealthWriter {
     override suspend fun upsert(records: List<Record>) {
         gate?.let { entered.complete(Unit); it.await() }
         records.firstOrNull { it::class in denied }?.let { throw SecurityException("kein Schreibrecht: ${it::class.simpleName}") }
+        records.firstOrNull { it.metadata.clientRecordId in refused }?.let { throw IllegalArgumentException("refused") }
         upserted += records
+        if (stopAfterUpsert) throw kotlinx.coroutines.CancellationException("stopped")
         records.filterIsInstance<ExerciseSessionRecord>().forEach { log += it.metadata.clientRecordId!! to true }
     }
     override suspend fun delete(type: KClass<out Record>, clientRecordIds: List<String>) {

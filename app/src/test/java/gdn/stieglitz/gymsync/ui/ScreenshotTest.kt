@@ -7,7 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -53,7 +57,7 @@ class ScreenshotTest {
         Locale.setDefault(Locale.ENGLISH)
     }
 
-    private fun shot(name: String, mode: ThemeMode = ThemeMode.LIGHT, content: @Composable () -> Unit) {
+    private fun shot(name: String, mode: ThemeMode = ThemeMode.LIGHT, before: () -> Unit = {}, content: @Composable () -> Unit) {
         compose.setContent {
             CompositionLocalProvider(LocalStillIllustrations provides true) {
                 GymSyncTheme(mode = mode) {
@@ -61,6 +65,8 @@ class ScreenshotTest {
                 }
             }
         }
+        compose.waitForIdle()
+        before()
         compose.waitForIdle()
         // References are recorded on macOS and verified on Linux in CI; anti-aliasing differs a
         // little between the two, so a change below 1 % of the pixels is not a failure.
@@ -106,10 +112,10 @@ class ScreenshotTest {
     fun onboardingWelcome() = shot("onboarding_1", content = onboarding(0))
 
     @Test
-    fun onboardingHealthConnect() = shot("onboarding_4", content = onboarding(3, false, SourceId.TECHNOGYM))
+    fun onboardingHealthConnect() = shot("onboarding_4", content = onboarding(4, false, SourceId.TECHNOGYM))
 
     @Test
-    fun onboardingReady() = shot("onboarding_5", ThemeMode.DARK, content = onboarding(4, true, *SourceId.entries.toTypedArray()))
+    fun onboardingReady() = shot("onboarding_5", ThemeMode.DARK, content = onboarding(5, true, *SourceId.entries.toTypedArray()))
 
     @Test
     fun onboardingServiceConnected() = shot("onboarding_2", content = onboarding(1, false, SourceId.LANISTA))
@@ -119,7 +125,7 @@ class ScreenshotTest {
     fun onboardingServiceOpen() = shot("onboarding_3", content = onboarding(2))
 
     @Test
-    fun onboardingNothingConnected() = shot("onboarding_5_none", content = onboarding(4))
+    fun onboardingNothingConnected() = shot("onboarding_5_none", content = onboarding(5))
 
     @Test
     fun overviewNoService() = shot("overview_no_service") {
@@ -137,6 +143,66 @@ class ScreenshotTest {
         ServiceDetail(SourceId.TECHNOGYM, ServiceUi(ServiceState.CONNECTED, SourceReport(SourceId.TECHNOGYM, SyncOutcome.SUCCESS, SampleData.report.counts),
             SampleData.report.finishedAtEpochMs, permissionsMissing = true), ServiceActions()) {}
     }
+
+    // ---- Body measurements ----
+
+    @Test
+    fun bodyList() = shot("body_list") { BodyContent(BodySamples.all) {} }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun bodyListGerman() {
+        Locale.setDefault(Locale.GERMAN)
+        shot("body_list_de_dark", ThemeMode.DARK) { BodyContent(BodySamples.all) {} }
+    }
+
+    /** The whole page at once, tall enough that nothing scrolls */
+    private fun measurement(name: String, mode: ThemeMode = ThemeMode.LIGHT, open: List<String> = emptyList(), m: gdn.stieglitz.gymsync.data.LedgerMeasurement = BodySamples.latest) =
+        shot(name, mode, before = { open.forEach { compose.onNodeWithText(it).performClick() } }) {
+            MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs))
+        }
+
+    @Test
+    @Config(qualifiers = "+h2900dp-xhdpi")
+    fun measurementLight() = measurement("measurement")
+
+    @Test
+    @Config(qualifiers = "+h3900dp-xhdpi")
+    fun measurementDarkOpen() = measurement("measurement_open_dark", ThemeMode.DARK, listOf("Biological age", "Training zones", "Recommendations"), BodySamples.first)
+
+    @Test
+    @Config(qualifiers = "+de-h3900dp-xhdpi")
+    fun measurementGermanOpen() {
+        Locale.setDefault(Locale.GERMAN)
+        measurement("measurement_open_de", open = listOf("Biologisches Alter", "Trainingsbereiche", "Empfehlungen"), m = BodySamples.before)
+    }
+
+    @Test
+    @Config(qualifiers = "+de-w320dp-h7000dp-xhdpi", fontScale = 1.8f)
+    fun measurementLargeType() {
+        Locale.setDefault(Locale.GERMAN)
+        measurement("measurement_large_type_de", open = listOf("Biologisches Alter", "Trainingsbereiche", "Empfehlungen"))
+    }
+
+    /** A region and a share that are missing, and a region chosen in the figure */
+    @Test
+    @Config(qualifiers = "+h2900dp-xhdpi")
+    fun measurementMissingValues() {
+        val m = BodySamples.latest.let {
+            it.copy(muscleParts = it.muscleParts - gdn.stieglitz.gymsync.data.BodyPart.LEFT_ARM,
+                composition = it.composition - gdn.stieglitz.gymsync.data.TissueKind.FAT_RESERVE, oxygenPercent = null)
+        }
+        shot("measurement_missing", before = {
+            compose.onNode(androidx.compose.ui.test.hasContentDescription("seen from the front", substring = true))
+                .performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.39f, height * 0.7f)) }
+        }) { MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs)) }
+    }
+
+    @Test
+    fun loginVicoach() = shot("login_vicoach") { LoginContent(SourceId.VICOACH, LoginState.Idle) { _, _, _, _ -> } }
+
+    @Test
+    fun onboardingVicoach() = shot("onboarding_3_vicoach", content = onboarding(3))
 
     private fun settings(debug: Boolean = false, calories: Boolean = false) = SettingsUi(
         services = SampleData.services,
@@ -236,6 +302,6 @@ class ScreenshotTest {
     fun onboardingOldApp() = shot("onboarding_5_old_app", ThemeMode.DARK) {
         OnboardingContent(HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true,
             services = SourceId.entries.associateWith { ServiceState.CONNECTED },
-            onConnect = {}, onGrantPermissions = {}, onFinish = {}, initialPage = 4, oldApp = true)
+            onConnect = {}, onGrantPermissions = {}, onFinish = {}, initialPage = 5, oldApp = true)
     }
 }

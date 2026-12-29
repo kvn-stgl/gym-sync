@@ -13,8 +13,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import gdn.stieglitz.gymsync.container
+import gdn.stieglitz.gymsync.data.AccessRestrictedException
 import gdn.stieglitz.gymsync.data.AuthExpiredException
+import gdn.stieglitz.gymsync.data.ClientOutdatedException
 import gdn.stieglitz.gymsync.data.DebugCategory
+import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.SourceReport
 import gdn.stieglitz.gymsync.data.MfaRequiredException
 import gdn.stieglitz.gymsync.data.SyncOutcome
@@ -31,14 +34,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val c = applicationContext.container
         val force = inputData.getBoolean(KEY_FORCE, false)
         // The report stores codes and numbers; the UI turns them into text in the current language
-        suspend fun report(outcome: SyncOutcome, e: Exception? = null, run: RunResult? = null, weightMissing: Boolean = false) {
+        suspend fun report(outcome: SyncOutcome, e: Exception? = null, run: RunResult? = null, blocked: Set<SourceId> = emptySet(), weightMissing: Boolean = false) {
             val ok = outcome == SyncOutcome.SUCCESS
             val r = run?.total
             val detail = e?.detail()
             c.debugLog.log(DebugCategory.WORKER, "Run finished (attempt ${runAttemptCount + 1}): $outcome" +
                 (r?.let { ", ${it.summary()}" } ?: "") + (detail?.let { ", $it" } ?: ""), error = !ok)
             c.store.saveReport(SyncReport(System.currentTimeMillis(), ok, outcome, r?.counts(), weightMissing, detail, r?.requests ?: 0,
-                run?.sources.orEmpty().map(SourceRun::report)))
+                run?.sources.orEmpty().map(SourceRun::report) + blocked.map { SourceReport(it, SyncOutcome.PERMISSIONS_MISSING) }))
         }
         c.debugLog.log(DebugCategory.WORKER, "Worker started: force=$force, id=$id")
 
@@ -53,7 +56,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             report(SyncOutcome.HC_UNAVAILABLE)
             return Result.failure()
         }
-        if (!c.health.granted().containsAll(SourcePermissions.required)) {
+        val connected = c.store.connected()
+        // A service that lacks permissions does not hold up the others
+        val blocked = SourcePermissions.blocked(connected, c.health.granted())
+        if (blocked.containsAll(connected)) {
             report(SyncOutcome.PERMISSIONS_MISSING)
             return Result.failure()
         }
@@ -62,8 +68,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             // A retry must not rewrite again what the first attempt already did
             val failed = if (runAttemptCount == 0) null else c.store.lastReport.first()?.sources
                 ?.filter { it.outcome != SyncOutcome.SUCCESS }?.map { it.source }?.toSet()
-            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = failed)
-            report(r.error.outcome(), r.error, r, weightMissing = mode is CalorieMode.On && mode.weight == null)
+            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = failed, skip = blocked)
+            report(if (r.error == null && blocked.isNotEmpty()) SyncOutcome.PERMISSIONS_MISSING else r.error.outcome(), r.error, r, blocked, weightMissing = mode is CalorieMode.On && mode.weight == null)
             // Any source worth another try repeats the run; for the others that costs only the overview
             val errors = r.sources.mapNotNull { it.error }
             when {
@@ -106,6 +112,8 @@ internal fun Exception?.outcome(): SyncOutcome = when (this) {
     is NotLoggedInException -> SyncOutcome.NOT_LOGGED_IN
     is MfaRequiredException -> SyncOutcome.MFA_REQUIRED
     is AuthExpiredException -> SyncOutcome.AUTH_EXPIRED
+    is AccessRestrictedException -> SyncOutcome.ACCESS_RESTRICTED
+    is ClientOutdatedException -> SyncOutcome.CLIENT_OUTDATED
     is IOException -> SyncOutcome.NETWORK_ERROR
     else -> SyncOutcome.ERROR
 }

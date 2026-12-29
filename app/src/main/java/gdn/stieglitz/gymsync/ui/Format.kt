@@ -25,6 +25,10 @@ object Fmt {
         LocalDate.parse(day).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
     }.getOrDefault(day)
     fun dayShort(day: String) = runCatching { LocalDate.parse(day).format(skeleton("EEEMMMd")) }.getOrDefault(day)
+    /** With the year: body measurements can lie years apart. */
+    fun date(iso: String) = runCatching {
+        OffsetDateTime.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    }.getOrDefault(iso)
     fun month(day: String) = runCatching {
         LocalDate.parse(day).format(skeleton("LLLLyyyy")).replaceFirstChar { it.titlecase(locale) }
     }.getOrDefault(day)
@@ -35,6 +39,10 @@ object Fmt {
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withLocale(locale))
     fun dateTime(epochMs: Long): String = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(skeleton("MMMdjmm"))
     fun num(v: Double?): String = v?.let { DecimalFormat("#,##0.##", DecimalFormatSymbols(locale)).format(it) } ?: "?"
+    /** One decimal at most, as precise as body values are. */
+    fun num1(v: Double): String = num(Math.round(v * 10) / 10.0)
+    /** [num1] with a sign, null if nothing is left of it after rounding. */
+    fun signed(v: Double): String? = Math.round(v * 10).takeIf { it != 0L }?.let { (if (it > 0) "+" else "-") + num1(kotlin.math.abs(v)) }
     fun minutes(startIso: String, endIso: String) = runCatching {
         Duration.between(OffsetDateTime.parse(startIso), OffsetDateTime.parse(endIso)).toMinutes()
     }.getOrDefault(0L)

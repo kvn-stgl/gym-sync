@@ -29,6 +29,8 @@ data class Ledger(
     val version: Int = 1,
     /** Sources whose entries still have an older shape, because they have not been synced since the update */
     val outdated: Set<SourceId> = emptySet(),
+    /** Body measurements by [LedgerMeasurement.ledgerId]; no trainings, and never counted as such */
+    val measurements: Map<String, LedgerMeasurement> = emptyMap(),
 ) {
     /** As [outdated], also for a file written before the current version. */
     fun outdatedSources(): Set<SourceId> {
@@ -37,6 +39,7 @@ data class Ledger(
             version < 2 -> present
             // Version 3 added the curves, which only Technogym has
             version < 3 -> outdated + (present intersect setOf(SourceId.TECHNOGYM))
+            // Version 4 added the measurements, which changed nothing about the other entries
             else -> outdated
         }
     }
@@ -44,10 +47,11 @@ data class Ledger(
     /** Everything except the entries of one source. */
     fun without(source: SourceId): Ledger =
         copy(days = days.filterValues { it.source != source }, weights = weights.filterValues { it.source != source },
+            measurements = measurements.filterValues { it.source != source },
             version = CURRENT_VERSION, outdated = outdatedSources() - source)
 
     companion object {
-        const val CURRENT_VERSION = 3
+        const val CURRENT_VERSION = 4
     }
 }
 

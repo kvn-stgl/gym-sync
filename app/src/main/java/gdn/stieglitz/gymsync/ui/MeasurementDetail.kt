@@ -1,0 +1,428 @@
+package gdn.stieglitz.gymsync.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import gdn.stieglitz.gymsync.R
+import gdn.stieglitz.gymsync.data.BodyPart
+import gdn.stieglitz.gymsync.data.LedgerMeasurement
+import gdn.stieglitz.gymsync.data.MeasurementAdvice
+import gdn.stieglitz.gymsync.data.RatedValue
+import gdn.stieglitz.gymsync.ui.theme.color
+import gdn.stieglitz.gymsync.ui.theme.levelColor
+import gdn.stieglitz.gymsync.ui.theme.spacing
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+
+/** From this age on, estimates and texts say how old they are. */
+private const val OLD_DAYS = 180L
+
+/** One body measurement, compared with the one before it in [all]. */
+@Composable
+fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modifier: Modifier = Modifier, now: Instant = Instant.now()) {
+    val spacing = MaterialTheme.spacing
+    val previous = all.filter { it.source == m.source && it.instant < m.instant }.maxByOrNull { it.instant }
+    val service = stringResource(m.source.nameRes)
+    // A different measurement starts at the top with everything closed
+    key(m.ledgerId) {
+        Column(
+            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+        ) {
+            Head(m, previous)
+            if (m.muscleParts.isNotEmpty()) MusclesCard(m, previous, service)
+            if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition) }
+            m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, it, "${Fmt.num(it.value)} kg", service) }
+            WaterCard(m, service)
+            m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, it, "${Fmt.num1(it.value)} °", service) }
+            HeartCard(m, service)
+            if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
+            Estimates(m, service, now)
+            Text(
+                if (m.inHealthConnect.isEmpty()) stringResource(R.string.body_not_in_hc) else stringResource(R.string.body_in_hc, typeNames(m.inHealthConnect)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(spacing.lg))
+        }
+    }
+}
+
+@Composable
+private fun DetailCard(@StringRes title: Int, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val spacing = MaterialTheme.spacing
+    SectionCard {
+        Column(Modifier.fillMaxWidth().padding(horizontal = spacing.lg).padding(bottom = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            SectionTitle(stringResource(title))
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
+        }
+    }
+}
+
+// ---- Head ----
+
+@Composable
+private fun Head(m: LedgerMeasurement, previous: LedgerMeasurement?) {
+    val spacing = MaterialTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    // The same surface as the status on the overview
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.primaryContainer) {
+        Column(Modifier.background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerHigh.copy(alpha = 0.6f)))).fillMaxWidth().padding(spacing.xl), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            Text("${Fmt.date(m.time)}, ${Fmt.time(m.time)}", style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer)
+            HeadValue(R.string.body_weight, m.weightKg, previous?.weightKg, "kg", large = true)
+            // Side by side only where both fit
+            BoxWithConstraints {
+                val narrow = maxWidth < 260.dp * LocalDensity.current.fontScale
+                if (narrow) Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    HeadValue(R.string.body_fat, m.bodyFatPercent, previous?.bodyFatPercent, "%")
+                    HeadValue(R.string.body_muscle, m.muscle?.value, previous?.muscle?.value, "kg")
+                } else Row(horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                    HeadValue(R.string.body_fat, m.bodyFatPercent, previous?.bodyFatPercent, "%", Modifier.weight(1f))
+                    HeadValue(R.string.body_muscle, m.muscle?.value, previous?.muscle?.value, "kg", Modifier.weight(1f))
+                }
+            }
+            Text(
+                previous?.let { stringResource(R.string.body_compared_with, Fmt.date(it.time)) } ?: stringResource(R.string.body_no_previous),
+                style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeadValue(@StringRes label: Int, value: Double?, before: Double?, unit: String, modifier: Modifier = Modifier, large: Boolean = false) {
+    val color = MaterialTheme.colorScheme.onPrimaryContainer
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = color)
+        Text(value?.let { "${Fmt.num1(it)} $unit" } ?: stringResource(R.string.body_not_measured),
+            style = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall, color = color)
+        if (value != null && before != null) Text(changeText(value, before, if (unit == "%") stringResource(R.string.percentage_points) else unit), style = MaterialTheme.typography.bodyMedium, color = color)
+    }
+}
+
+/** Difference of the numbers as shown, so it can be checked by hand. */
+@Composable
+private fun changeText(value: Double, before: Double, unit: String): String {
+    val shown = Math.round(value * 10) / 10.0 - Math.round(before * 10) / 10.0
+    return Fmt.signed(shown)?.let { "$it $unit" } ?: stringResource(R.string.body_unchanged)
+}
+
+// ---- Muscles ----
+
+/** As in the figure, which is seen from the front: the right side of the person first. */
+private val PART_ORDER = listOf(BodyPart.RIGHT_ARM, BodyPart.LEFT_ARM, BodyPart.TRUNK, BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG)
+
+@StringRes
+private fun BodyPart.label() = when (this) {
+    BodyPart.LEFT_ARM -> R.string.part_left_arm
+    BodyPart.RIGHT_ARM -> R.string.part_right_arm
+    BodyPart.TRUNK -> R.string.part_trunk
+    BodyPart.LEFT_LEG -> R.string.part_left_leg
+    BodyPart.RIGHT_LEG -> R.string.part_right_leg
+}
+
+@Composable
+private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
+    val spacing = MaterialTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    var selected by rememberSaveable { mutableStateOf<BodyPart?>(null) }
+    // The details open where the tap was
+    var inFigure by rememberSaveable { mutableStateOf(false) }
+    val select: (BodyPart, Boolean) -> Unit = { part, figure ->
+        selected = if (selected == part && inFigure == figure) null else part
+        inFigure = figure
+    }
+    val missing = stringResource(R.string.body_not_measured)
+    val texts = BodyPart.entries.associateWith { part ->
+        m.muscleParts[part]?.let { v -> listOfNotNull("${Fmt.num1(v.value)} kg", v.rating?.let { ratingText(it) }).joinToString(", ") } ?: missing
+    }
+    val description = stringResource(R.string.figure_description, PART_ORDER.map { "${stringResource(it.label())} ${texts[it]}" }.joinToString("; "))
+    // Without a rating a region has a neutral fill, not the colour of a level
+    val colors = m.muscleParts.mapValues { (_, v) -> v.rating?.color() ?: scheme.surfaceContainerHighest }
+
+    DetailCard(R.string.muscles_title, stringResource(R.string.muscles_hint)) {
+        Figure(m, colors, selected, description, Modifier.align(Alignment.CenterHorizontally)) { select(it, true) }
+        selected?.takeIf { inFigure }?.let { part ->
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(scheme.secondaryContainer).padding(spacing.md)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            ) {
+                LabelValue(Modifier, stringResource(part.label()), checkNotNull(texts[part]), null)
+                PartDetails(part, m, previous)
+            }
+        }
+        m.muscleParts.values.mapNotNull { it.rating?.steps }.distinct().singleOrNull()?.let { LevelLegend(it) }
+        if (m.muscleParts.values.any { it.rating != null }) Text(stringResource(R.string.rating_by, service), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+
+        Column(Modifier.selectableGroup()) {
+            PART_ORDER.forEach { part ->
+                PartRow(part, m.muscleParts[part], checkNotNull(texts[part]), part == selected, { select(part, false) }) {
+                    AnimatedVisibility(part == selected && !inFigure) { PartDetails(part, m, previous, Modifier.padding(start = 20.dp)) }
+                }
+            }
+        }
+        Sides(R.string.compare_arms, m.muscleParts[BodyPart.LEFT_ARM], m.muscleParts[BodyPart.RIGHT_ARM])
+        Sides(R.string.compare_legs, m.muscleParts[BodyPart.LEFT_LEG], m.muscleParts[BodyPart.RIGHT_LEG])
+    }
+}
+
+/** Height at which the values stand next to the figure, as a share of it: beside the arms, the trunk and the legs. */
+private const val ARM_AT = 0.36f
+private const val TRUNK_AT = 0.33f
+private const val LEG_AT = 0.72f
+
+/** The figure with the weight of each region. The figure's description says the same, so the numbers are hidden from TalkBack. */
+@Composable
+private fun Figure(m: LedgerMeasurement, colors: Map<BodyPart, Color>, selected: BodyPart?, description: String, modifier: Modifier, onSelect: (BodyPart) -> Unit) {
+    val spacing = MaterialTheme.spacing
+    // Larger type has no room beside the figure; the list below has every number
+    val numbers = LocalDensity.current.fontScale <= 1.3f
+    Column(modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+        // Seen from the front: the right side of the person is on the left
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(R.string.side_right, R.string.side_left).forEach {
+                Text(stringResource(it), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Box(Modifier.fillMaxWidth()) {
+            BodyFigure(colors, selected, description, Modifier.align(Alignment.TopCenter).width(180.dp), onSelect = onSelect)
+            if (numbers) Box(Modifier.matchParentSize().clearAndSetSemantics { }) {
+                val value: @Composable (BodyPart, Float, Float) -> Unit = { part, x, y ->
+                    m.muscleParts[part]?.let {
+                        val chip = part == BodyPart.TRUNK
+                        Column(
+                            Modifier.align(BiasAlignment(x, 2 * y - 1))
+                                .then(if (chip) Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = spacing.sm, vertical = spacing.xs) else Modifier),
+                            horizontalAlignment = if (x < 0) Alignment.Start else if (x > 0) Alignment.End else Alignment.CenterHorizontally,
+                        ) {
+                            Text("${Fmt.num1(it.value)} kg", style = MaterialTheme.typography.titleSmall)
+                            it.rating?.let { r -> Text(stringResource(R.string.rating_level, r.position), style = MaterialTheme.typography.labelSmall) }
+                        }
+                    }
+                }
+                value(BodyPart.RIGHT_ARM, -1f, ARM_AT); value(BodyPart.LEFT_ARM, 1f, ARM_AT)
+                value(BodyPart.TRUNK, 0f, TRUNK_AT)
+                value(BodyPart.RIGHT_LEG, -1f, LEG_AT); value(BodyPart.LEFT_LEG, 1f, LEG_AT)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelLegend(steps: Int) {
+    val spacing = MaterialTheme.spacing
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Text(stringResource(R.string.rating_level, 1), style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            (1..steps).forEach { Spacer(Modifier.weight(1f).height(8.dp).background(levelColor(it, steps))) }
+        }
+        Text(stringResource(R.string.rating_level, steps), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** The same as a tap on the figure, for everybody who cannot aim at an arm. */
+@Composable
+private fun PartRow(part: BodyPart, value: RatedValue?, text: String, selected: Boolean, onClick: () -> Unit, details: @Composable () -> Unit) {
+    val spacing = MaterialTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow)
+            .selectable(selected, enabled = value != null, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = spacing.sm, vertical = spacing.md),
+    ) {
+        LabelValue(Modifier, stringResource(part.label()), text) {
+            Spacer(Modifier.size(12.dp).clip(CircleShape).background(value?.rating?.color() ?: scheme.surfaceContainerHighest))
+        }
+        details()
+    }
+}
+
+/** Share of all muscles and change since the measurement before, as far as both are known. */
+@Composable
+private fun PartDetails(part: BodyPart, m: LedgerMeasurement, previous: LedgerMeasurement?, modifier: Modifier = Modifier) {
+    val value = m.muscleParts[part]?.value ?: return
+    val total = m.muscle?.value
+    val before = previous?.muscleParts?.get(part)?.value
+    val details = listOfNotNull(
+        // Of the muscles, not of the body: the percentages of the service mean the latter
+        if (total != null && total >= value) stringResource(R.string.part_share, "${Fmt.num1(value / total * 100)} %") else null,
+        if (before != null) stringResource(R.string.part_change, changeText(value, before, "kg"), Fmt.date(previous.time)) else null,
+    )
+    if (details.isNotEmpty()) Text(details.joinToString(" · "), modifier.padding(top = MaterialTheme.spacing.xs), style = MaterialTheme.typography.bodySmall)
+}
+
+/** Both sides next to each other, ordered as in the figure, only if both were measured. Numbers without any interpretation. */
+@Composable
+private fun Sides(@StringRes title: Int, left: RatedValue?, right: RatedValue?) {
+    if (left == null || right == null) return
+    Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
+    SplitBar(stringResource(R.string.side_right) to right.value, stringResource(R.string.side_left) to left.value) { kg, share -> "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %" }
+}
+
+// ---- Values with a rating, water, heart ----
+
+@Composable
+private fun RatedCard(@StringRes title: Int, value: RatedValue, text: String, service: String) = DetailCard(title) { Rated(value, text, service) }
+
+@Composable
+private fun Rated(value: RatedValue, text: String, service: String) {
+    Text(text, style = MaterialTheme.typography.headlineSmall)
+    value.rating?.let {
+        RatingScale(it, service)
+    }
+}
+
+@Composable
+private fun WaterCard(m: LedgerMeasurement, service: String) {
+    val inside = m.waterInCellsKg
+    val outside = m.waterOutsideCellsKg
+    if (inside == null && outside == null && m.waterBalance == null) return
+    DetailCard(R.string.water_title) {
+        val missing = stringResource(R.string.body_not_measured)
+        if (inside != null && outside != null) SplitBar(stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside) { kg, share ->
+            "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %"
+        } else if (inside != null || outside != null) {
+            ValueRow(stringResource(R.string.water_inside), inside?.let { "${Fmt.num1(it)} kg" } ?: missing)
+            ValueRow(stringResource(R.string.water_outside), outside?.let { "${Fmt.num1(it)} kg" } ?: missing)
+        }
+        m.waterBalance?.let {
+            Text(stringResource(R.string.water_balance), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
+            RatingScale(it, service)
+        }
+    }
+}
+
+@Composable
+private fun HeartCard(m: LedgerMeasurement, service: String) {
+    if (m.heartRate == null && m.oxygenPercent == null && m.hrvMs == null) return
+    val missing = stringResource(R.string.body_not_measured)
+    DetailCard(R.string.heart_title) {
+        ValueRow(stringResource(R.string.metric_heart_rate), m.heartRate?.let { stringResource(R.string.bpm, Fmt.num(Math.round(it).toDouble())) } ?: missing)
+        ValueRow(stringResource(R.string.body_oxygen), m.oxygenPercent?.let { "${Fmt.num1(it)} %" } ?: missing)
+        val hrv = m.hrvMs?.let { "${Fmt.num1(it)} ms" }
+        ValueRow(stringResource(R.string.body_hrv), hrv ?: missing)
+        val normal = m.hrvNormal
+        if (m.hrvMs != null && normal != null) {
+            val text = stringResource(R.string.hrv_normal, service, Fmt.num1(normal.min), Fmt.num1(normal.max))
+            RangeBar(m.hrvMs, normal, "$hrv, $text")
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// ---- What the service concludes: closed at first, the caveat before the content ----
+
+@Composable
+private fun Estimates(m: LedgerMeasurement, service: String, now: Instant) {
+    val by = stringResource(R.string.estimate_by, service)
+    val date = Fmt.date(m.time)
+    val color = MaterialTheme.colorScheme.surfaceContainerLow
+    m.bioAge?.let {
+        ExpandableCard(stringResource(R.string.bio_age_title), sub = by, color = color) {
+            Caveat(stringResource(R.string.bio_age_note, service))
+            Rated(it, "${Fmt.num1(it.value)} ${stringResource(R.string.years)}", service)
+        }
+    }
+    m.trainingZones?.let {
+        ExpandableCard(stringResource(R.string.zones_title), sub = by, color = color) {
+            Caveat(stringResource(R.string.zones_note, service, date), ageText(m, now))
+            ZoneBand(it, service)
+        }
+    }
+    m.advice?.let {
+        ExpandableCard(stringResource(R.string.advice_title), sub = by, color = color) {
+            Caveat(stringResource(R.string.advice_note, service, date), ageText(m, now))
+            it.items.forEachIndexed { i, item ->
+                if (i > 0) HorizontalDivider()
+                AdviceItem(item)
+            }
+        }
+    }
+}
+
+/** Plain text on purpose: whatever the service sends is shown as it is and never interpreted. */
+@Composable
+private fun AdviceItem(item: MeasurementAdvice.Item) {
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
+        if (item.title.isNotEmpty()) Text(item.title, style = MaterialTheme.typography.titleSmall)
+        if (item.what.isNotEmpty()) Text(item.what, style = MaterialTheme.typography.bodyMedium)
+        if (item.how.isNotEmpty()) Text(item.how, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Caveat(text: String, age: String? = null) {
+    val spacing = MaterialTheme.spacing
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = scheme.secondaryContainer) {
+        Row(Modifier.padding(spacing.md)) {
+            Icon(Icons.Filled.Info, null, Modifier.size(20.dp), tint = scheme.onSecondaryContainer)
+            Spacer(Modifier.width(spacing.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                if (age != null) Text(age, style = MaterialTheme.typography.titleSmall, color = scheme.onSecondaryContainer)
+                Text(text, style = MaterialTheme.typography.bodySmall.hyphenated(), color = scheme.onSecondaryContainer)
+            }
+        }
+    }
+}
+
+/** null while the measurement is recent. */
+@Composable
+private fun ageText(m: LedgerMeasurement, now: Instant): String? {
+    if (ChronoUnit.DAYS.between(m.instant, now) <= OLD_DAYS) return null
+    val from = m.instant.atOffset(ZoneOffset.UTC)
+    val to = now.atOffset(ZoneOffset.UTC)
+    val years = ChronoUnit.YEARS.between(from, to).toInt()
+    if (years >= 2) return pluralStringResource(R.plurals.old_years, years, years)
+    val months = ChronoUnit.MONTHS.between(from, to).toInt()
+    return pluralStringResource(R.plurals.old_months, months, months)
+}

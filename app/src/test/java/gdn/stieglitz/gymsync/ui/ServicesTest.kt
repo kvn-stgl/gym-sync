@@ -63,6 +63,14 @@ class ServicesTest {
     }
 
     @Test
+    fun `vicoach says that it is unofficial and never keeps the password`() {
+        loginForm(SourceId.VICOACH)
+        compose.onNodeWithText("This connection is unofficial", substring = true).assertExists()
+        compose.onNodeWithText("Keep my password on this device").assertDoesNotExist()
+        connect.assertIsEnabled()
+    }
+
+    @Test
     fun `disconnecting keeps the data unless chosen otherwise`() {
         val calls = mutableListOf<Pair<SourceId, Boolean>>()
         compose.setContent {
@@ -89,7 +97,7 @@ class ServicesTest {
                     SourceId.entries.associateWith { ServiceState.NOT_CONNECTED }, onConnect = {}, onGrantPermissions = {}, onFinish = { finished += it })
             }
         }
-        for (label in listOf("Next", "Continue without", "Continue without", "Next", "Done")) {
+        for (label in listOf("Next", "Continue without", "Continue without", "Continue without", "Next", "Done")) {
             compose.onNode(hasText(label) and hasClickAction()).performClick()
             compose.waitForIdle()
         }
@@ -127,6 +135,8 @@ class ServicesTest {
         assertTrue("missing in the manifest: ${all - declared}", declared.containsAll(all))
         assertEquals(setOf("WRITE_EXERCISE", "WRITE_DISTANCE", "WRITE_WEIGHT"),
             SourcePermissions.requested(setOf(SourceId.LANISTA)).map { it.substringAfterLast('.') }.toSet())
+        assertEquals(setOf("WRITE_WEIGHT", "WRITE_BODY_FAT", "WRITE_BODY_WATER_MASS", "WRITE_LEAN_BODY_MASS", "WRITE_HEART_RATE_VARIABILITY", "WRITE_HEART_RATE", "WRITE_OXYGEN_SATURATION"),
+            SourcePermissions.requested(setOf(SourceId.VICOACH)).map { it.substringAfterLast('.') }.toSet())
         assertTrue(SourcePermissions.requested(setOf(SourceId.TECHNOGYM)).none { "WEIGHT" in it || "READ" in it })
     }
 
@@ -137,7 +147,7 @@ class ServicesTest {
             GymSyncTheme {
                 OnboardingContent(HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true,
                     SourceId.entries.associateWith { ServiceState.CONNECTED }, onConnect = {}, onGrantPermissions = { asked++ },
-                    onFinish = {}, initialPage = 3, permissionsMissing = true)
+                    onFinish = {}, initialPage = 4, permissionsMissing = true)
             }
         }
         compose.onNodeWithText("Grant permissions").performClick()

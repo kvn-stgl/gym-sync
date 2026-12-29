@@ -11,12 +11,14 @@ import gdn.stieglitz.gymsync.data.DuplicateChoice
 import gdn.stieglitz.gymsync.data.LanistaApi
 import gdn.stieglitz.gymsync.data.ThemeMode
 import gdn.stieglitz.gymsync.data.Ledger
+import gdn.stieglitz.gymsync.data.ServiceState
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.TechnogymCredentials
 import gdn.stieglitz.gymsync.data.WeightReading
 import gdn.stieglitz.gymsync.sync.CalorieMode
 import gdn.stieglitz.gymsync.sync.HealthConnectGateway
 import gdn.stieglitz.gymsync.sync.SourcePermissions
+import gdn.stieglitz.gymsync.sync.VicoachSource
 import gdn.stieglitz.gymsync.sync.oldAppInstalled
 import gdn.stieglitz.gymsync.sync.SyncScheduler
 import kotlinx.coroutines.CancellationException
@@ -58,7 +60,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val weightReadGranted = _weightReadGranted.asStateFlow()
     private val _calorieGranted = MutableStateFlow(false)
     val calorieGranted = _calorieGranted.asStateFlow()
-    val ledger: StateFlow<Ledger> = c.ledgerStore.flow
+    /** Measurements of a service that is no longer connected vanish at once, not only after a running sync */
+    val ledger: StateFlow<Ledger> = combine(c.ledgerStore.flow, c.store.services) { ledger, states ->
+        ledger.copy(measurements = ledger.measurements.filterValues { states[it.source] != ServiceState.NOT_CONNECTED })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, c.ledgerStore.flow.value.copy(measurements = emptyMap()))
     val debugEntries = c.debugLog.entries
 
     val syncRunning: StateFlow<Boolean> = SyncScheduler.nowState(app)
@@ -74,9 +79,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Lanista Sync, the app before its rename, is still installed */
     val oldApp = _oldApp.asStateFlow()
     private val granted = MutableStateFlow<Set<String>>(emptySet())
-    /** What no service can do without */
-    val permissionsOk = granted.map { it.containsAll(SourcePermissions.required) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** What the connected services cannot do without; before the first one, what trainings need */
+    val permissionsOk = combine(c.store.services, granted) { states, granted ->
+        val connected = states.filterValues { it == ServiceState.CONNECTED }.keys
+        if (connected.isEmpty()) granted.containsAll(SourcePermissions.requested(emptySet()))
+        else SourcePermissions.blocked(connected, granted).isEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** At least one service can be synced, even if another lacks permissions */
+    val canSync = combine(c.store.services, granted) { states, granted ->
+        val connected = states.filterValues { it == ServiceState.CONNECTED }.keys
+        (connected - SourcePermissions.blocked(connected, granted)).isNotEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** null until read */
     val services: StateFlow<Map<SourceId, ServiceUi>?> = combine(c.store.services, c.store.lastReport, granted, _availability) { states, report, granted, availability ->
         states.mapValues { (source, state) ->
@@ -108,7 +121,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 val granted = runCatching { c.health.granted() }.getOrDefault(emptySet())
                 this@MainViewModel.granted.value = granted
-                if (thenSync && granted.containsAll(SourcePermissions.required)) syncNow()
+                val connected = c.store.connected()
+                if (thenSync && (connected - SourcePermissions.blocked(connected, granted)).isNotEmpty()) syncNow()
                 _calorieGranted.value = granted.containsAll(HealthConnectGateway.CALORIE_PERMISSIONS)
                 // Show the weight as soon as reading is allowed, even without the calorie estimate
                 _weightReadGranted.value = HealthConnectGateway.READ_WEIGHT in granted
@@ -134,6 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         c.technogym.login(it)
                         LanistaApi.json.encodeToString(it)
                     }
+                    SourceId.VICOACH -> VicoachSource.encode(c.vicoach.login(email.trim(), password))
                 }
                 c.store.saveToken(source, stored)
                 LoginState.Idle
@@ -189,7 +204,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (on) refreshWeight()
         // A sync only gets to the services that are still connected
         else c.removeCalorieEstimates()
-        if (permissionsOk.value) SyncScheduler.syncNow(getApplication(), false)
+        if (canSync.value) SyncScheduler.syncNow(getApplication(), false)
     }
 
     fun backgroundReadSupported(): Boolean = runCatching { c.health.backgroundReadSupported() }.getOrDefault(false)
