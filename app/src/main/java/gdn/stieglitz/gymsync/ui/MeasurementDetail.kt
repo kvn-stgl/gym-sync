@@ -2,6 +2,7 @@ package gdn.stieglitz.gymsync.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -28,8 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import gdn.stieglitz.gymsync.R
 import gdn.stieglitz.gymsync.data.BodyPart
@@ -322,8 +326,21 @@ private fun Sides(@StringRes title: Int, m: LedgerMeasurement, right: BodyPart, 
 
 @Composable
 private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String) = DetailCard(title) {
-    Rated(value, number, unit, service)
-    Text(stringResource(about, service), style = MaterialTheme.typography.bodyMedium)
+    var explained by rememberSaveable { mutableStateOf(false) }
+    val state = stringResource(if (explained) R.string.state_expanded else R.string.state_collapsed)
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$number $unit", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            // Closed at first, so the card stays small
+            IconButton(onClick = { explained = !explained }, Modifier.semantics { stateDescription = state }) {
+                Icon(Icons.Outlined.Info, stringResource(R.string.what_it_means, stringResource(title)), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        AnimatedVisibility(explained) {
+            Text(stringResource(about, service), Modifier.padding(bottom = MaterialTheme.spacing.sm), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    value.rating?.let { RatingScale(it, service, unit) }
 }
 
 @Composable

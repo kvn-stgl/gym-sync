@@ -199,6 +199,7 @@ class ScreenshotTest {
                 .performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.39f, height * 0.7f)) }
             compose.onNodeWithTag("composition").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)) }
             compose.onNodeWithText("Outside the cells").performClick()
+            compose.onNode(androidx.compose.ui.test.hasContentDescription("What does this mean? Cell fitness")).performClick()
             compose.onAllNodesWithTag("scale")[0].performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
         }) { MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs)) }
     }

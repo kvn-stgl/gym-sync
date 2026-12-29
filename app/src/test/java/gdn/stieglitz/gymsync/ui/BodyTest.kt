@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -203,10 +204,16 @@ class BodyTest {
     }
 
     @Test
-    fun `visceral fat and cell fitness say what they mean`() {
+    fun `visceral fat and cell fitness say what they mean after a tap`() {
         show()
-        compose.onNodeWithText("Fat deep in the belly", substring = true).assertExists()
-        compose.onNodeWithText("An angle in degrees", substring = true).assertExists()
+        for ((title, text) in listOf("Visceral fat" to "Fat deep in the belly", "Cell fitness" to "An angle in degrees")) {
+            compose.onNodeWithText(text, substring = true).assertDoesNotExist()
+            val button = compose.onNodeWithContentDescription("What does this mean? $title").performScrollTo()
+            button.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
+            compose.onNodeWithText(text, substring = true).assertExists()
+            button.performClick()
+            compose.onNodeWithText(text, substring = true).assertDoesNotExist()
+        }
     }
 
     @Test
