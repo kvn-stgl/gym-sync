@@ -4,6 +4,14 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- The Body tab loads the measurements again, with a button or by pulling down, and says when they were last loaded or why that failed.
+
+### Changed
+
+- The marks at the top of a measurement show which section is in view.
+
 ## [0.4.1] - 2026-12-30
 
 ### Added

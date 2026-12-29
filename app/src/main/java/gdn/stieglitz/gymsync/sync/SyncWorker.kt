@@ -33,6 +33,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val c = applicationContext.container
         val force = inputData.getBoolean(KEY_FORCE, false)
+        val only = inputData.getString(KEY_FORCE_ONLY)?.let { setOf(SourceId.valueOf(it)) }
         // The report stores codes and numbers; the UI turns them into text in the current language
         suspend fun report(outcome: SyncOutcome, e: Exception? = null, run: RunResult? = null, blocked: Set<SourceId> = emptySet(), weightMissing: Boolean = false) {
             val ok = outcome == SyncOutcome.SUCCESS
@@ -68,7 +69,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             // A retry must not rewrite again what the first attempt already did
             val failed = if (runAttemptCount == 0) null else c.store.lastReport.first()?.sources
                 ?.filter { it.outcome != SyncOutcome.SUCCESS }?.map { it.source }?.toSet()
-            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = failed, skip = blocked)
+            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = forceOnly(only, failed), skip = blocked)
             report(if (r.error == null && blocked.isNotEmpty()) SyncOutcome.PERMISSIONS_MISSING else r.error.outcome(), r.error, r, blocked, weightMissing = mode is CalorieMode.On && mode.weight == null)
             // Any source worth another try repeats the run; for the others that costs only the overview
             val errors = r.sources.mapNotNull { it.error }
@@ -103,8 +104,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     companion object {
         const val KEY_FORCE = "force"
+        const val KEY_FORCE_ONLY = "force_only"
     }
 }
+
+/** The sources a forced run reads in full: those asked for, of which a retry repeats only the ones that failed. null = all */
+internal fun forceOnly(asked: Set<SourceId>?, failed: Set<SourceId>?): Set<SourceId>? =
+    if (asked == null || failed == null) asked ?: failed else asked intersect failed
 
 /** Code for the sync report; null (no error) is a success. */
 internal fun Exception?.outcome(): SyncOutcome = when (this) {
@@ -143,10 +149,11 @@ object SyncScheduler {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
-    fun syncNow(context: Context, force: Boolean = false) {
+    /** @param only limits [force] to this source; the others are synced as usual */
+    fun syncNow(context: Context, force: Boolean = false, only: SourceId? = null) {
         val req = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(constraints)
-            .setInputData(workDataOf(SyncWorker.KEY_FORCE to force))
+            .setInputData(workDataOf(SyncWorker.KEY_FORCE to force, SyncWorker.KEY_FORCE_ONLY to only?.name))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, req)
     }

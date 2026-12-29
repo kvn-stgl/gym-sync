@@ -207,7 +207,7 @@ private fun Tabs(
                 when (t) {
                     Tab.OVERVIEW -> OverviewScreen(vm, openTrainings = { onTab(Tab.TRAININGS) }, openMeasurement = onMeasurement)
                     Tab.TRAININGS -> TrainingsScreen(vm)
-                    Tab.BODY -> BodyScreen(vm, onMeasurement)
+                    Tab.BODY -> BodyScreen(vm, pullToReload = { scroll.state.collapsedFraction == 0f }, onMeasurement)
                     Tab.SETTINGS -> SettingsScreen(vm)
                     Tab.DEBUG -> DebugScreen(vm)
                 }

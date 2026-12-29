@@ -24,6 +24,7 @@ import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.ServiceState
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.SourceReport
+import gdn.stieglitz.gymsync.data.SyncCounts
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.ThemeMode
 import gdn.stieglitz.gymsync.sync.HealthConnectGateway
@@ -148,14 +149,17 @@ class ScreenshotTest {
 
     // ---- Body measurements ----
 
+    private val bodyUi = BodyUi(BodySamples.all, ServiceUi(ServiceState.CONNECTED,
+        SourceReport(SourceId.VICOACH, SyncOutcome.SUCCESS, SyncCounts(0, 0, 0, 0, 0, 0, measurementsWritten = 3)), SampleData.report.finishedAtEpochMs))
+
     @Test
-    fun bodyList() = shot("body_list") { BodyContent(BodySamples.all) {} }
+    fun bodyList() = shot("body_list") { BodyContent(bodyUi, BodyActions()) }
 
     @Test
     @Config(qualifiers = "+de")
     fun bodyListGerman() {
         Locale.setDefault(Locale.GERMAN)
-        shot("body_list_de_dark", ThemeMode.DARK) { BodyContent(BodySamples.all) {} }
+        shot("body_list_de_dark", ThemeMode.DARK) { BodyContent(bodyUi, BodyActions()) }
     }
 
     /** The whole page at once, tall enough that nothing scrolls */

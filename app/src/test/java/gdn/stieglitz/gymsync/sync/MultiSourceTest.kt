@@ -223,6 +223,14 @@ class MultiSourceTest {
         assertEquals(listOf(0, 2), r.sources.map { it.result!!.daysWritten })
     }
 
+    @Test fun `a retry forces only what was asked for and failed`() {
+        val vicoach = setOf(SourceId.VICOACH)
+        assertEquals(vicoach, forceOnly(vicoach, null))
+        assertEquals(emptySet<SourceId>(), forceOnly(vicoach, setOf(SourceId.LANISTA)))
+        assertEquals(setOf(SourceId.LANISTA), forceOnly(null, setOf(SourceId.LANISTA)))
+        assertEquals(null, forceOnly(null, null))
+    }
+
     @Test fun `disconnecting can delete the records of one source only`() = runTest {
         engine.run(30)
         engine.purge(SourceId.TECHNOGYM)

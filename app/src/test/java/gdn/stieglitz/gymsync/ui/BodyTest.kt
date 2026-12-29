@@ -2,6 +2,7 @@ package gdn.stieglitz.gymsync.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +31,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import gdn.stieglitz.gymsync.data.BodyPart
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.Rating
+import gdn.stieglitz.gymsync.data.SyncOutcome
+import gdn.stieglitz.gymsync.data.SyncCounts
+import gdn.stieglitz.gymsync.data.SourceReport
+import gdn.stieglitz.gymsync.data.SourceId
+import gdn.stieglitz.gymsync.data.ServiceState
 import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.ThemeMode
 import gdn.stieglitz.gymsync.data.TissueKind
@@ -309,6 +317,22 @@ class BodyTest {
         compose.onNode(hasText("Heart") and hasClickAction()).assertExists()
     }
 
+    @Test
+    fun `the mark of the section in view is selected`() {
+        show()
+        fun selected(name: String) = compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().first().config.getOrNull(SemanticsProperties.Selected)
+        assertEquals(listOf(true, false, false), listOf("Body", "Metabolism", "Heart").map(::selected))
+        for (name in listOf("Metabolism", "Heart", "Body")) {
+            compose.onNode(hasText(name) and hasClickAction()).performClick()
+            compose.waitForIdle()
+            assertEquals(name, listOf(name), listOf("Body", "Metabolism", "Heart").filter { selected(it) == true })
+        }
+        open("Training zones"); open("Recommendations")
+        compose.onNodeWithText("Health Connect", substring = true).performScrollTo()
+        compose.waitForIdle()
+        assertEquals("past the last section", emptyList<String>(), listOf("Body", "Metabolism", "Heart").filter { selected(it) == true })
+    }
+
     // ---- Rating ----
 
     @Test
@@ -457,9 +481,52 @@ class BodyTest {
     fun `the list opens a measurement, the newest first`() {
         val opened = mutableListOf<String>()
         val ledger = gdn.stieglitz.gymsync.data.Ledger(measurements = BodySamples.all.reversed().associateBy { it.ledgerId })
-        compose.setContent { GymSyncTheme { BodyContent(ledger.measurementsByTime()) { opened += it.id } } }
+        compose.setContent { GymSyncTheme { BodyContent(BodyUi(ledger.measurementsByTime()), BodyActions { opened += it.id }) } }
         assertTrue(top("Dec 10, 2026") < top("Jul 17, 2023"))
         compose.onNodeWithText("Jul 17, 2023").performClick()
         assertEquals(listOf("m1"), opened)
+    }
+
+    private val connected = ServiceUi(ServiceState.CONNECTED, SourceReport(SourceId.VICOACH, SyncOutcome.SUCCESS, SyncCounts(0, 0, 0, 0, 0, 0)), SampleData.report.finishedAtEpochMs)
+    private var reloads = 0
+
+    private fun list(ui: BodyUi) = compose.setContent { GymSyncTheme { BodyContent(ui, BodyActions(onReload = { reloads++ })) } }
+
+    @Test
+    fun `the button and pulling down load the measurements again`() {
+        list(BodyUi(BodySamples.all, connected))
+        compose.onNodeWithText("Last loaded:", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Load measurements again").performClick()
+        assertEquals(1, reloads)
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(2, reloads)
+    }
+
+    @Test
+    fun `pulling down does nothing while the title is collapsed`() {
+        list(BodyUi(BodySamples.all, connected, canPull = false))
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(0, reloads)
+    }
+
+    @Test
+    fun `a failed reload says why and can be repeated while it waits`() {
+        val failed = connected.copy(report = SourceReport(SourceId.VICOACH, SyncOutcome.NETWORK_ERROR, detail = "offline"))
+        var ui by mutableStateOf(BodyUi(BodySamples.all, failed))
+        compose.setContent { GymSyncTheme { BodyContent(ui, BodyActions(onReload = { reloads++ })) } }
+        compose.onNodeWithText("No connection to vicoach", substring = true).assertExists()
+        ui = ui.copy(waiting = true)
+        compose.onNodeWithText("Waiting to start", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Load measurements again").performClick()
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun `without a login there is nothing to load again`() {
+        list(BodyUi(BodySamples.all, ServiceUi(ServiceState.LOGIN_NEEDED, SourceReport(SourceId.VICOACH, SyncOutcome.AUTH_EXPIRED))))
+        compose.onNodeWithText("login expired", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Load measurements again").assertDoesNotExist()
     }
 }

@@ -414,6 +414,9 @@
     <!-- Body measurements: list -->
     <string name="tab_body">Körper</string>
     <string name="body_empty">Noch keine Messungen. Nach dem nächsten Sync erscheinen sie hier.</string>
+    <string name="body_reload">Messungen neu laden</string>
+    <string name="body_reloaded">Zuletzt geladen: %1$s</string>
+    <string name="body_reload_waiting">Wartet auf den Start, zum Beispiel auf eine Verbindung</string>
     <string name="body_latest">Letzte Messung</string>
     <string name="body_title">Körpermessung</string>
     <string name="body_measurements">Körpermessungen</string>
