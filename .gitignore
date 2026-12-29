@@ -35,3 +35,6 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# Local research notes and captured responses, never commit
+/docs/API-VICOACH/
