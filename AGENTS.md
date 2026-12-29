@@ -17,6 +17,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 - Screenshot tests (Roborazzi on Robolectric, `ScreenshotTest.kt`) render the screens with made-up `SampleData` in light, dark and German. CI runs `verifyRoborazziDebug`; after an intended UI change run `./gradlew recordRoborazziDebug`, look at the images in `app/src/test/screenshots` and commit them.
 - Screens are split into a stateless `...Content(ui, actions)` and a thin `...Screen(vm)` that wires the ViewModel, so they can be rendered without Lanista or Health Connect. Keep it that way for new screens.
 - `compileSdk` is 37.2 (`minorApiLevel = 2`), required by Compose 1.13. Do not lower it.
+- Debug builds are an app of their own: `gdn.stieglitz.gymsync.debug`, called "Gym Sync (debug)", with an amber icon (`app/src/debug`, icon from `tools/gen_art.py`). They run next to the release with their own data. Health Connect sees two apps: neither can change the records of the other, and if both sync, everything is in there twice.
+- `app/debug.keystore` is in the repo on purpose, so test builds from CI and any computer update each other. It only signs debug builds; no other key belongs in the repo.
 
 ## Language
 
