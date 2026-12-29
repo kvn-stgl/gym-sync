@@ -19,10 +19,20 @@ jobs:
     name: Lint, tests, debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      apk-url: ${{ steps.apk.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
+
+      # Gradle creates this key when it is missing. Kept, so that a newer test APK of the same pull
+      # request installs over the one before. It is only a debug key, never the release key.
+      - name: Keep the debug key
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
 
       - name: Lint, unit tests, screenshots, debug APK
         run: ./gradlew --continue lintDebug verifyRoborazziDebug assembleDebug
@@ -42,11 +52,51 @@ jobs:
             app/build/outputs/roborazzi/
           if-no-files-found: ignore
 
-      # 18 MB each, so only for runs started by hand (Actions, CI, Run workflow)
+      - name: Name debug APK
+        if: github.event_name != 'push'
+        env:
+          LABEL: ${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || 'manual' }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$build_tools/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "gym-sync-$LABEL-${COMMIT::7}.apk"
+
       - name: Upload debug APK
-        if: github.event_name == 'workflow_dispatch'
+        id: apk
+        if: github.event_name != 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 3
+          path: gym-sync-*.apk
+          archive: false   # the APK itself, not a zip
+          if-no-files-found: error
+          retention-days: 14
+
+  # Apart from the build, so no code of the pull request runs with a token that can write.
+  # Forks and Dependabot only get a read-only token; their APK is in the run.
+  comment:
+    name: Link test APK
+    needs: build
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # One comment that is edited on every push, so only the latest APK is shown
+      - name: Create or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          APK_URL: ${{ needs.build.outputs.apk-url }}
+        run: |
+          gh pr comment "$PR" --edit-last --create-if-none --body "### Test APK
+
+          **[Download the APK]($APK_URL)** for $COMMIT, built $(date -u '+%Y-%m-%d %H:%M') UTC
+
+          Needs a GitHub login and expires after 14 days. Debug build: it cannot be installed over a release or a build from another computer, because the signing key differs. Uninstalling the app deletes its data."
