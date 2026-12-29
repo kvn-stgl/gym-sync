@@ -1,4 +1,4 @@
-• New: vicoach as a third service. Your body measurements with cardioscan mescan go to Health Connect, older ones too. The connection is unofficial and read-only
-• New tab "Body": muscles by region, composition, visceral fat, water, cell fitness, heart and history
-• Tap regions of the body, bars and scales for details and value ranges
-• The app only asks for permissions your services need
+• Body measurements are easier to read: bars are labelled, scales show your value and the limits of the levels
+• New: fat mass with its parts, BMI, ratings of heart rate, HRV, oxygen and muscle mass, your own normal HRV range
+• Marks that jump to body, metabolism and heart
+• The next sync loads stored measurements again once for this
