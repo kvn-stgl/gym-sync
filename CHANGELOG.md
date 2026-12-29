@@ -11,6 +11,8 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 ### Changed
 
 - The marks at the top of a measurement show which section is in view.
+- Values of a measurement say how they changed since the one before, and so does the weight in the list.
+- The page of a measurement is shorter: the history comes right after the most important values, the comparison of the sides needs no list of its own, and values and notes are no longer repeated at every scale.
 
 ### Fixed
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -84,6 +85,27 @@ class BodyTest {
     }
 
     @Test
+    fun `values say how they changed, with the digits they are shown with`() {
+        val before = BodySamples.before.copy(heartRate = 64.6, cellFitness = m.cellFitness?.copy(value = 6.0), visceralFat = m.visceralFat?.copy(value = 1.64))
+        show(all = listOf(m, before))
+        listOf("-0.04 kg", "+0.2 °", "-3 bpm", "unchanged").forEach { compose.onAllNodesWithText("$it since Jun 2, 2026").onFirst().assertExists() }
+    }
+
+    @Test
+    fun `the history follows the head, and who rates is said once`() {
+        show()
+        assertTrue(top("Change since") < top("History") && top("History") < top("Muscles by region"))
+        compose.onAllNodesWithText("The ratings on this page are from vicoach", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `the list says how the weight changed, except for the first`() {
+        list(BodyUi(BodySamples.all))
+        compose.onNodeWithText("-1.6 kg since Jun 2, 2026", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("since", substring = true, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
     fun `a single measurement has neither changes nor a history`() {
         show(all = listOf(m))
         compose.onNodeWithText("First measurement", substring = true).assertExists()
@@ -110,7 +132,7 @@ class BodyTest {
         }).performScrollTo()
         figure.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.82f, height * 0.36f)) }
         val details = compose.onNodeWithText("6.6 % of the muscle mass", substring = true, useUnmergedTree = true).assertExists()
-        assertTrue(details.fetchSemanticsNode().positionInRoot.y < top("Rated by vicoach. A higher level"))
+        assertTrue(details.fetchSemanticsNode().positionInRoot.y < compose.onNodeWithTag("region_scale").fetchSemanticsNode().positionInRoot.y)
     }
 
     @Test
@@ -366,15 +388,15 @@ class BodyTest {
 
     @Test
     fun `the first and the highest level are shown, a value without level has no scale`() {
-        compose.setContent { GymSyncTheme { Column { RatingScale(Rating(1, 7), "vicoach", "kg"); RatingScale(Rating(7, 7), "vicoach", "kg") } } }
-        compose.onNodeWithText("Level\u00a01\u00a0of\u00a07, rated by vicoach (higher is better)").assertExists()
-        compose.onNodeWithText("Level\u00a07\u00a0of\u00a07, rated by vicoach (higher is better)").assertExists()
+        compose.setContent { GymSyncTheme { Column { RatingScale(Rating(1, 7), "kg"); RatingScale(Rating(7, 7), "kg") } } }
+        compose.onNodeWithText("Level\u00a01\u00a0of\u00a07").assertExists()
+        compose.onNodeWithText("Level\u00a07\u00a0of\u00a07").assertExists()
         listOf(0 to 7, 8 to 7, 1 to 1, null to 7, 3 to null).forEach { (p, s) -> assertNull("$p of $s", Rating.of(p, s)) }
     }
 
     @Test
     fun `a tap on a level says which values it stands for`() {
-        compose.setContent { GymSyncTheme { Column { RatingScale(checkNotNull(m.visceralFat?.rating), "vicoach", "kg") } } }
+        compose.setContent { GymSyncTheme { Column { RatingScale(checkNotNull(m.visceralFat?.rating), "kg") } } }
         compose.onNodeWithText("Level 4: 1.5 to 2.4 kg (your value)").assertExists()
         fun tap(x: Float) = compose.onNodeWithTag("scale").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * x, height / 2f)) }
         tap(0.05f)
@@ -502,7 +524,8 @@ class BodyTest {
         val opened = mutableListOf<String>()
         val ledger = gdn.stieglitz.gymsync.data.Ledger(measurements = BodySamples.all.reversed().associateBy { it.ledgerId })
         compose.setContent { GymSyncTheme { BodyContent(BodyUi(ledger.measurementsByTime()), BodyActions { opened += it.id }) } }
-        assertTrue(top("Dec 10, 2026") < top("Jul 17, 2023"))
+        fun card(date: String) = compose.onNodeWithText(date).fetchSemanticsNode().positionInRoot.y
+        assertTrue(card("Dec 10, 2026") < card("Jul 17, 2023"))
         compose.onNodeWithText("Jul 17, 2023").performClick()
         assertEquals(listOf("m1"), opened)
     }

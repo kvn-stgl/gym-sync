@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,7 +77,11 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Where the sections end, among their starts */
+private const val END = 0
 
 /** From this age on, estimates and texts say how old they are. */
 private const val OLD_DAYS = 180L
@@ -85,7 +90,7 @@ private const val OLD_DAYS = 180L
 @Composable
 fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modifier: Modifier = Modifier, now: Instant = Instant.now()) {
     val spacing = MaterialTheme.spacing
-    val previous = all.filter { it.source == m.source && it.instant < m.instant }.maxByOrNull { it.instant }
+    val previous = m.previousIn(all)
     val service = stringResource(m.source.nameRes)
     // A different measurement starts at the top with everything closed
     key(m.ledgerId) {
@@ -96,8 +101,8 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
             if (m.muscle != null || m.muscleParts.isNotEmpty() || m.composition.isNotEmpty() || m.fatMass != null || m.fatParts.isNotEmpty() || m.visceralFat != null)
                 R.string.section_body to { BodySection(m, previous, service) } else null,
             if (m.waterInCellsKg != null || m.waterOutsideCellsKg != null || m.waterBalance != null || m.cellFitness != null || m.oxygenPercent != null)
-                R.string.section_metabolism to { MetabolismSection(m, service) } else null,
-            if (m.heartRate != null || m.hrvMs != null) R.string.section_heart to { HeartCard(m, service) } else null,
+                R.string.section_metabolism to { MetabolismSection(m, previous, service) } else null,
+            if (m.heartRate != null || m.hrvMs != null) R.string.section_heart to { HeartCard(m, previous, service) } else null,
         )
         // The section below the marks; none once the page is past the last one
         val line = with(LocalDensity.current) { 120.dp.roundToPx() }
@@ -111,7 +116,7 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 val tapped = jump?.takeIf { (_, rest) -> rest == null || rest == scroll.value }?.first
                 when {
                     tapped != null -> tapped
-                    (starts[R.string.history_title] ?: Int.MAX_VALUE) <= y -> null
+                    (starts[END] ?: Int.MAX_VALUE) <= y -> null
                     // A short last section never gets up to the marks
                     scroll.value > 0 && !scroll.canScrollForward && (starts[names.lastOrNull()] ?: 0) >= scroll.value -> names.last()
                     else -> names.lastOrNull { (starts[it] ?: Int.MAX_VALUE) <= y } ?: names.firstOrNull()
@@ -140,13 +145,12 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Head(m, previous)
+                if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
+                if (m.isRated()) Text(stringResource(R.string.ratings_by, service), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sections.forEach { (name, content) ->
                     Column(Modifier.onPlaced { starts[name] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg), content = content)
                 }
-                Column(Modifier.onPlaced { starts[R.string.history_title] = it.positionInParent().y.roundToInt() }) {
-                    if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
-                }
-                Estimates(m, service, now)
+                Column(Modifier.onPlaced { starts[END] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg)) { Estimates(m, service, now) }
                 Text(
                     if (m.inHealthConnect.isEmpty()) stringResource(R.string.body_not_in_hc) else stringResource(R.string.body_in_hc, typeNames(m.inHealthConnect)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -157,26 +161,36 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
     }
 }
 
+/** The measurement of the same service before this one. */
+internal fun LedgerMeasurement.previousIn(all: List<LedgerMeasurement>) =
+    all.filter { it.source == source && it.instant < instant }.maxByOrNull { it.instant }
+
+/** Whether there is a scale in one of the sections. The biological age says itself whose estimate it is. */
+private fun LedgerMeasurement.isRated() = waterBalance != null || heartRating != null || oxygenRating != null || hrvRating != null ||
+    (listOf(muscle, fatMass, visceralFat, cellFitness) + muscleParts.values).any { it?.rating != null }
+
 @Composable
 private fun BodySection(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
-    if (m.muscleParts.isNotEmpty() || m.muscle?.rating != null) MusclesCard(m, previous, service)
+    if (m.muscleParts.isNotEmpty() || m.muscle?.rating != null) MusclesCard(m, previous)
     if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, about = stringResource(R.string.composition_text)) {
         CompositionBar(m.composition, m.weightKg, m.bodyFatPercent)
         m.bmi?.let { ValueRow(stringResource(R.string.body_bmi), Fmt.num1(it), modifier = Modifier.padding(horizontal = MaterialTheme.spacing.sm)) }
     }
     if (m.fatMass != null || m.fatParts.isNotEmpty()) DetailCard(R.string.fat_mass) {
-        m.fatMass?.let { Text("${Fmt.num1(it.value)} kg", style = MaterialTheme.typography.headlineSmall) }
+        m.fatMass?.let {
+            ValueWithChange("${Fmt.num1(it.value)} kg", it.value, previous?.fatMass?.value, "kg", previous)
+        }
         if (m.fatParts.isNotEmpty()) FatBar(m.fatParts)
-        m.fatMass?.let { fat -> fat.rating?.let { RatingScale(it, service, "kg", value = "${Fmt.num1(fat.value)} kg") } }
+        m.fatMass?.rating?.let { RatingScale(it, "kg") }
     }
-    m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, R.string.visceral_fat_text, it, Fmt.num(it.value), "kg", service) }
+    m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, R.string.visceral_fat_text, it, Fmt.num(it.value), "kg", service, previous?.visceralFat?.value, previous, digits = 2) }
 }
 
 @Composable
-private fun MetabolismSection(m: LedgerMeasurement, service: String) {
-    WaterCard(m, service)
-    m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, R.string.cell_fitness_text, it, Fmt.num1(it.value), "°", service) }
-    m.oxygenPercent?.let { DetailCard(R.string.body_oxygen) { Rated(RatedValue(it, m.oxygenRating), Fmt.num1(it), "%", service) } }
+private fun MetabolismSection(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
+    WaterCard(m, previous)
+    m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, R.string.cell_fitness_text, it, Fmt.num1(it.value), "°", service, previous?.cellFitness?.value, previous) }
+    m.oxygenPercent?.let { DetailCard(R.string.body_oxygen) { Rated(RatedValue(it, m.oxygenRating), Fmt.num1(it), "%", previous?.oxygenPercent, previous) } }
 }
 
 /** @param about what the content means, behind an info button and closed at first, so the card stays small */
@@ -244,15 +258,33 @@ private fun HeadValue(@StringRes label: Int, value: Double?, before: Double?, un
         Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = color)
         Text(value?.let { "${Fmt.num1(it)} $unit" } ?: stringResource(R.string.body_not_measured),
             style = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall, color = color)
-        if (value != null && before != null) Text(changeText(value, before, if (unit == "%") stringResource(R.string.percentage_points) else unit), style = MaterialTheme.typography.bodyMedium, color = color)
+        if (value != null && before != null) Text(changeText(value, before, unit), style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
-/** Difference of the numbers as shown, so it can be checked by hand. */
+/** Difference of the numbers as shown, with as many [digits], so it can be checked by hand. */
 @Composable
-private fun changeText(value: Double, before: Double, unit: String): String {
-    val shown = Math.round(value * 10) / 10.0 - Math.round(before * 10) / 10.0
-    return Fmt.signed(shown)?.let { "$it $unit" } ?: stringResource(R.string.body_unchanged)
+internal fun changeText(value: Double, before: Double, unit: String, digits: Int = 1): String {
+    val scale = if (digits == 0) 1 else if (digits == 1) 10 else 100
+    val steps = Math.round(value * scale) - Math.round(before * scale)
+    if (steps == 0L) return stringResource(R.string.body_unchanged)
+    return "${if (steps > 0) "+" else "-"}${Fmt.num(abs(steps).toDouble() / scale)} ${if (unit == "%") stringResource(R.string.percentage_points) else unit}"
+}
+
+/** A value and next to it, or below if there is no room, how it changed. */
+@Composable
+internal fun ValueWithChange(text: String, value: Double, before: Double?, unit: String, previous: LedgerMeasurement?, digits: Int = 1) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+        Text(text, Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineSmall)
+        Change(value, before, unit, previous, Modifier.alignByBaseline(), digits)
+    }
+
+/** How a value changed since the measurement [previous], if that had it. */
+@Composable
+private fun Change(value: Double, before: Double?, unit: String, previous: LedgerMeasurement?, modifier: Modifier = Modifier, digits: Int = 1) {
+    if (before == null || previous == null) return
+    Text(stringResource(R.string.part_change, changeText(value, before, unit, digits), Fmt.date(previous.time)),
+        modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 // ---- Muscles ----
@@ -270,7 +302,7 @@ private fun BodyPart.label() = when (this) {
 }
 
 @Composable
-private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
+private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?) {
     val spacing = MaterialTheme.spacing
     val scheme = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<BodyPart?>(null) }
@@ -286,9 +318,8 @@ private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, serv
 
     DetailCard(R.string.muscles_title) {
         m.muscle?.let { total ->
-            val kg = "${Fmt.num1(total.value)} kg"
-            ValueRow(stringResource(R.string.muscles_total), kg)
-            total.rating?.let { RatingScale(it, service, "kg", value = kg) }
+            ValueRow(stringResource(R.string.muscles_total), "${Fmt.num1(total.value)} kg")
+            total.rating?.let { RatingScale(it, "kg") }
         }
         if (m.muscleParts.isEmpty()) return@DetailCard
         Text(stringResource(R.string.muscles_hint), Modifier.padding(top = spacing.sm), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -311,12 +342,10 @@ private fun MusclesCard(m: LedgerMeasurement, previous: LedgerMeasurement?, serv
             // The scale of the chosen region; without one it explains the colours
             val chosen = selected?.let(m.muscleParts::get)?.takeIf { it.rating != null }
             val levels = chosen?.rating?.ranges.orEmpty().mapIndexed { i, range -> "${stringResource(R.string.rating_level, i + 1)}: ${rangeText(range, "kg")}" }
-            ScaleBar(steps, chosen?.rating, chosen?.let { "${Fmt.num1(it.value)} kg" }, tag = "region_scale",
+            ScaleBar(steps, chosen?.rating, tag = "region_scale",
                 description = chosen?.rating?.let { (listOf(ratingText(it)) + levels).joinToString(". ") }
                     ?: "${stringResource(R.string.rating_level, 1)}: ${stringResource(R.string.rating_worse)}, ${stringResource(R.string.rating_level, steps)}: ${stringResource(R.string.rating_better)}")
         }
-        if (m.muscleParts.values.any { it.rating != null }) Text(stringResource(R.string.rating_by, service), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-
         Column(Modifier.selectableGroup()) {
             PART_ORDER.forEach { part ->
                 val value = m.muscleParts[part]
@@ -400,23 +429,30 @@ private fun Sides(@StringRes title: Int, m: LedgerMeasurement, right: BodyPart, 
     Spacer(Modifier.height(MaterialTheme.spacing.sm))
     // The same choice as in the figure: whoever taps the right arm here sees it there too
     SplitBar(stringResource(title), stringResource(R.string.side_right) to rightKg, stringResource(R.string.side_left) to leftKg,
-        sides.indexOf(selected).takeIf { it >= 0 }, { i -> (i?.let(sides::get) ?: selected)?.let(onSelect) })
+        sides.indexOf(selected).takeIf { it >= 0 }, { i -> (i?.let(sides::get) ?: selected)?.let(onSelect) }, lines = false)
 }
 
 // ---- Values with a rating, water, heart ----
 
 @Composable
-private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String) =
-    DetailCard(title, about = stringResource(about, service)) { Rated(value, number, unit, service) }
+private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String, before: Double?, previous: LedgerMeasurement?, digits: Int = 1) =
+    DetailCard(title, about = stringResource(about, service)) { Rated(value, number, unit, before, previous, digits) }
 
 @Composable
-private fun Rated(value: RatedValue, number: String, unit: String, service: String) {
-    Text("$number $unit", style = MaterialTheme.typography.headlineSmall)
-    value.rating?.let { RatingScale(it, service, unit, value = "$number $unit") }
+private fun Rated(value: RatedValue, number: String, unit: String, before: Double? = null, previous: LedgerMeasurement? = null, digits: Int = 1) {
+    ValueWithChange("$number $unit", value.value, before, unit, previous, digits)
+    value.rating?.let { RatingScale(it, unit) }
+}
+
+/** Water outside the cells in percent of all water. */
+private fun LedgerMeasurement.outsideShare(): Double? {
+    val inside = waterInCellsKg ?: return null
+    val outside = waterOutsideCellsKg ?: return null
+    return outside / (inside + outside) * 100
 }
 
 @Composable
-private fun WaterCard(m: LedgerMeasurement, service: String) {
+private fun WaterCard(m: LedgerMeasurement, previous: LedgerMeasurement?) {
     val inside = m.waterInCellsKg
     val outside = m.waterOutsideCellsKg
     if (inside == null && outside == null && m.waterBalance == null) return
@@ -431,30 +467,34 @@ private fun WaterCard(m: LedgerMeasurement, service: String) {
         m.waterBalance?.let {
             Text(stringResource(R.string.water_balance), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
             // What vicoach rates here is the water outside the cells as a share of all water
-            val share = if (inside != null && outside != null) "${Fmt.num1(outside / (inside + outside) * 100)} %" else null
-            if (share != null) Text(stringResource(R.string.water_balance_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            RatingScale(it, service, "%", value = share)
+            m.outsideShare()?.let { share ->
+                Text(stringResource(R.string.water_balance_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ValueWithChange("${Fmt.num1(share)} %", share, previous?.outsideShare(), "%", previous)
+            }
+            RatingScale(it, "%")
         }
     }
 }
 
 @Composable
-private fun HeartCard(m: LedgerMeasurement, service: String) {
+private fun HeartCard(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
     val missing = stringResource(R.string.body_not_measured)
     DetailCard(R.string.heart_title) {
         val rate = m.heartRate?.let { stringResource(R.string.bpm, Fmt.num(Math.round(it).toDouble())) }
         ValueRow(stringResource(R.string.metric_heart_rate), rate ?: missing)
-        if (rate != null) m.heartRating?.let { RatingScale(it, service, stringResource(R.string.unit_bpm), value = rate) }
+        m.heartRate?.let { Change(it, previous?.heartRate, stringResource(R.string.unit_bpm), previous, digits = 0) }
+        if (rate != null) m.heartRating?.let { RatingScale(it, stringResource(R.string.unit_bpm)) }
         val hrv = m.hrvMs?.let { "${Fmt.num1(it)} ms" }
         ValueRow(stringResource(R.string.body_hrv), hrv ?: missing, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
         if (m.hrvMs == null || hrv == null) return@DetailCard
-        m.hrvRating?.let { RatingScale(it, service, "ms", value = hrv) }
+        Change(m.hrvMs, previous?.hrvMs, "ms", previous)
+        m.hrvRating?.let { RatingScale(it, "ms") }
         // The own range says more about a person than that of everybody, so the bar shows it if there is one
         val texts = listOfNotNull(
             m.hrvOwnNormal?.let { stringResource(R.string.hrv_own_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
             m.hrvNormal?.let { stringResource(R.string.hrv_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
         )
-        (m.hrvOwnNormal ?: m.hrvNormal)?.let { RangeBar(m.hrvMs, it, hrv, "$hrv, ${texts.first()}") }
+        (m.hrvOwnNormal ?: m.hrvNormal)?.let { RangeBar(m.hrvMs, it, "$hrv, ${texts.first()}") }
         texts.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -469,7 +509,7 @@ private fun Estimates(m: LedgerMeasurement, service: String, now: Instant) {
     m.bioAge?.let {
         ExpandableCard(stringResource(R.string.bio_age_title), sub = by, color = color) {
             Caveat(stringResource(R.string.bio_age_note, service))
-            Rated(it, Fmt.num1(it.value), stringResource(R.string.years), service)
+            Rated(it, Fmt.num1(it.value), stringResource(R.string.years))
         }
     }
     m.trainingZones?.let {

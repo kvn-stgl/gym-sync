@@ -98,7 +98,7 @@ fun BodyContent(ui: BodyUi, actions: BodyActions) {
         ) {
             item(key = "reload") { ReloadRow(ui, connected, actions.onReload) }
             if (ui.measurements.isEmpty()) item { EmptyState(R.drawable.avd_empty, stringResource(R.string.body_empty)) }
-            items(ui.measurements, key = { it.ledgerId }) { MeasurementCard(it, Modifier.animateItem()) { actions.onOpen(it) } }
+            items(ui.measurements, key = { it.ledgerId }) { MeasurementCard(it, Modifier.animateItem(), previous = it.previousIn(ui.measurements)) { actions.onOpen(it) } }
         }
         PullToRefreshDefaults.Indicator(pull, ui.running, Modifier.align(Alignment.TopCenter))
     }
@@ -147,6 +147,8 @@ fun MeasurementCard(
     m: LedgerMeasurement,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    /** To say how the weight changed since then */
+    previous: LedgerMeasurement? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val spacing = MaterialTheme.spacing
@@ -156,7 +158,7 @@ fun MeasurementCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(Fmt.date(m.time), style = MaterialTheme.typography.titleMedium)
                 Text("${Fmt.time(m.time)} · ${stringResource(m.source.nameRes)}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                m.weightKg?.let { Text("${Fmt.num1(it)} kg", style = MaterialTheme.typography.headlineSmall) }
+                m.weightKg?.let { ValueWithChange("${Fmt.num1(it)} kg", it, previous?.weightKg, "kg", previous) }
                 // Each value stays with its name when the line breaks
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
                     listOfNotNull(
