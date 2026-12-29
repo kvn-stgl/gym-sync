@@ -4,6 +4,8 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - vicoach as a third service: body measurements with cardioscan mescan. Weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation go to Health Connect, for all measurements regardless of the sync period. The connection is unofficial, and vicoach is only read.
@@ -77,7 +79,8 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 ### Changed
 
 
-[Unreleased]: https://github.com/kvn-stgl/gym-sync/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kvn-stgl/gym-sync/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kvn-stgl/gym-sync/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kvn-stgl/gym-sync/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kvn-stgl/gym-sync/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/kvn-stgl/gym-sync/compare/v0.1.0...v0.1.1

@@ -1,4 +1,4 @@
-• New: graphs for Technogym cardio machines. The details of a training show the course of heart rate, power, cadence, speed, incline and level, depending on what the machine records
-• Tap or drag on the graph to see time and value
-• Trainings already transferred within the sync period get their graph with the next sync
-• Technogym has not been tried with a real account yet
+• New: vicoach as a third service. Your body measurements with cardioscan mescan go to Health Connect, older ones too. The connection is unofficial and read-only
+• New tab "Body": muscles by region, composition, visceral fat, water, cell fitness, heart and history
+• Tap regions of the body, bars and scales for details and value ranges
+• The app only asks for permissions your services need

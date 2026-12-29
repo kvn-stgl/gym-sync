@@ -1,4 +1,4 @@
-• Neu: Graphen für Ausdauergeräte von Technogym. In den Details eines Trainings siehst du den Verlauf von Herzfrequenz, Leistung, Frequenz, Geschwindigkeit, Steigung und Stufe, je nachdem, was das Gerät aufzeichnet
-• Tippe oder ziehe über den Graphen, um Zeit und Wert zu sehen
-• Schon übertragene Trainings im eingestellten Zeitraum bekommen ihren Graphen beim nächsten Sync
-• Technogym ist noch nicht mit einem echten Konto erprobt
+• Neu: vicoach als dritter Dienst. Deine Körpermessungen mit cardioscan mescan kommen nach Health Connect, auch ältere. Die Anbindung ist inoffiziell und liest nur
+• Neuer Tab „Körper“: Muskeln nach Bereich, Zusammensetzung, Viszeralfett, Wasser, Zellfitness, Herz und Verlauf
+• Tippe auf Körperteile, Balken und Skalen, um Details und Wertebereiche zu sehen
+• Die App fragt nur noch nach Berechtigungen, die deine Dienste brauchen
