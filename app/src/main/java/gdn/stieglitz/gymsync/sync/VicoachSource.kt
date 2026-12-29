@@ -58,7 +58,7 @@ class VicoachSource(
         override suspend fun weights() = emptyList<SourceWeight>()
 
         override suspend fun measurements(): List<MeasurementItem> =
-            connection.measurements().map { MeasurementItem(it.id, Instant.ofEpochMilli(it.timestamp), signature = "${it.timestamp}") }
+            connection.measurements().map { MeasurementItem(it.id, Instant.ofEpochMilli(it.timestamp), signature = "${it.timestamp}|$SHAPE") }
 
         override suspend fun measurement(item: MeasurementItem, zone: ZoneId, now: Long): LedgerMeasurement {
             val payload = try {
@@ -77,6 +77,9 @@ class VicoachSource(
     }
 
     companion object {
+        /** Raised when the app takes more from a result than before, so stored measurements are loaded again once */
+        private const val SHAPE = 2
+
         /** The form in which the login is stored */
         fun encode(session: VicoachSession): String = LanistaApi.json.encodeToString(session)
     }

@@ -6,6 +6,7 @@ import gdn.stieglitz.gymsync.data.MeasurementAdvice
 import gdn.stieglitz.gymsync.data.RatedValue
 import gdn.stieglitz.gymsync.data.Rating
 import gdn.stieglitz.gymsync.data.SourceId
+import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.data.TrainingZones
 import gdn.stieglitz.gymsync.data.ValueRange
@@ -82,7 +83,7 @@ object VicoachMapper {
             visceralFat = result.rated("visceralFat", "kg", "visceralFat", MAX_KG),
             waterInCellsKg = water.positive("intraCellularWater", MAX_KG),
             waterOutsideCellsKg = water.positive("extraCellularWater", MAX_KG),
-            waterBalance = result.obj("waterBalance")?.rating(),
+            waterBalance = result.obj("waterBalance")?.rating("%"),
             cellFitness = result.rated("cellFitness", "°", "cellFitnessValue", 90.0),
             bioAge = result.rated("bioAge", "", "bioAge", 150.0),
             trainingZones = result.data("trainingRanges", "")?.let(::zones),
@@ -115,15 +116,33 @@ object VicoachMapper {
         obj(block)?.obj("data")?.takeIf { d -> d["unit"].let { if (it == null || it is JsonNull) "" else (it as? JsonPrimitive)?.content?.trim() } == unit }
 
     private fun JsonObject.rated(block: String, unit: String, value: String, max: Double): RatedValue? =
-        data(block, unit).positive(value, max)?.let { RatedValue(it, obj(block)?.rating()) }
+        data(block, unit).positive(value, max)?.let { RatedValue(it, obj(block)?.rating(unit)) }
 
-    private fun JsonObject.rating(): Rating? = obj("rating")?.let { Rating.of(it.prim("positionInRange")?.intOrNull, it.prim("numberOfRanges")?.intOrNull) }
+    private fun JsonObject.rating(unit: String): Rating? = obj("rating")?.let {
+        Rating.of(it.prim("positionInRange")?.intOrNull, it.prim("numberOfRanges")?.intOrNull, ranges(it, unit))
+    }
+
+    /** The limits come as texts such as "<1,5 kg", "3,5-2,4kg" or "2 kg". All of them must be understood, or none is shown. */
+    private fun ranges(rating: JsonObject, unit: String): List<StepRange> = (rating["ranges"] as? JsonArray).orEmpty().map {
+        val text = (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content ?: return emptyList()
+        val (sign, first, second, textUnit) = RANGE.matchEntire(text.trim())?.destructured ?: return emptyList()
+        if (textUnit.isNotEmpty() && textUnit != unit) return emptyList()
+        val a = first.replace(',', '.').toDouble()
+        val b = second.ifEmpty { null }?.replace(',', '.')?.toDouble()
+        when {
+            sign.isEmpty() -> StepRange(minOf(a, b ?: a), maxOf(a, b ?: a))
+            b != null -> return emptyList()
+            sign == "<" -> StepRange(max = a)
+            else -> StepRange(min = a)
+        }
+    }
 
     private fun JsonObject.number(key: String): Double? = prim(key)?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
 
     private fun JsonObject?.positive(key: String, max: Double): Double? = this?.number(key)?.takeIf { it > 0 && it <= max }
 
     private const val MAX_KG = 1000.0
+    private val RANGE = Regex("""([<>]?)\s*(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*-\s*(\d{1,4}(?:[.,]\d{1,2})?))?\s*(kg|%|°|)""")
 
     private val PARTS = listOf(BodyPart.LEFT_ARM to "leftArm", BodyPart.RIGHT_ARM to "rightArm", BodyPart.TRUNK to "trunk",
         BodyPart.LEFT_LEG to "leftLeg", BodyPart.RIGHT_LEG to "rightLeg")

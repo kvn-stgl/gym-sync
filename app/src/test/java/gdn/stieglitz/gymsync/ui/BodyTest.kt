@@ -95,7 +95,7 @@ class BodyTest {
         }).performScrollTo()
         figure.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.82f, height * 0.36f)) }
         val details = compose.onNodeWithText("6.6 % of the muscle mass", substring = true, useUnmergedTree = true).assertExists()
-        assertTrue(details.fetchSemanticsNode().positionInRoot.y < top("Rated by vicoach"))
+        assertTrue(details.fetchSemanticsNode().positionInRoot.y < top("Rated by vicoach. A higher level"))
     }
 
     @Test
@@ -182,10 +182,31 @@ class BodyTest {
 
     @Test
     fun `the first and the highest level are shown, a value without level has no scale`() {
-        compose.setContent { GymSyncTheme { Column { RatingScale(Rating(1, 7), "vicoach"); RatingScale(Rating(7, 7), "vicoach") } } }
+        compose.setContent { GymSyncTheme { Column { RatingScale(Rating(1, 7), "vicoach", "kg"); RatingScale(Rating(7, 7), "vicoach", "kg") } } }
         compose.onNodeWithText("Level\u00a01\u00a0of\u00a07, rated by vicoach (higher is better)").assertExists()
         compose.onNodeWithText("Level\u00a07\u00a0of\u00a07, rated by vicoach (higher is better)").assertExists()
         listOf(0 to 7, 8 to 7, 1 to 1, null to 7, 3 to null).forEach { (p, s) -> assertNull("$p of $s", Rating.of(p, s)) }
+    }
+
+    @Test
+    fun `a tap on a level says which values it stands for`() {
+        compose.setContent { GymSyncTheme { Column { RatingScale(checkNotNull(m.visceralFat?.rating), "vicoach", "kg") } } }
+        compose.onNodeWithText("Level 4: 1.5 to 2.4 kg (your value)").assertExists()
+        fun tap(x: Float) = compose.onNodeWithTag("scale").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * x, height / 2f)) }
+        tap(0.05f)
+        compose.onNodeWithText("Level 1: above 4.5 kg").assertExists()
+        tap(0.95f)
+        compose.onNodeWithText("Level 7: below 0.6 kg").assertExists()
+        tap(0.95f)
+        compose.onNodeWithText("Level 4: 1.5 to 2.4 kg (your value)").assertExists()
+        assertTrue("all levels in words", "Level 2: 3.5 to 4.5 kg" in description("scale"))
+    }
+
+    @Test
+    fun `visceral fat and cell fitness say what they mean`() {
+        show()
+        compose.onNodeWithText("Fat deep in the belly", substring = true).assertExists()
+        compose.onNodeWithText("An angle in degrees", substring = true).assertExists()
     }
 
     @Test
@@ -242,7 +263,7 @@ class BodyTest {
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
                 .assert(hasText("Assessment by vicoach"))
         }
-        listOf("36 years", "95 to 114 bpm", "Example headline", "It is not a medical finding").forEach {
+        listOf("36 years", "95 to 114 bpm", "Example headline", "How the value is derived is not known").forEach {
             compose.onNodeWithText(it, substring = true).assertDoesNotExist()
         }
         open("Biological age")
@@ -253,7 +274,7 @@ class BodyTest {
     fun `the caveat comes before the content`() {
         show()
         open("Biological age")
-        assertTrue(top("It is not a medical finding") < top("36 years"))
+        assertTrue(top("How the value is derived is not known") < top("36 years"))
         open("Training zones")
         assertTrue(top("do not replace a performance test") < top("95 to 114 bpm"))
         open("Recommendations")

@@ -59,11 +59,18 @@ data class LedgerMeasurement(
 
 /** How the service rates a value: step [position] of [steps], counted from 1. */
 @Serializable
-data class Rating(val position: Int, val steps: Int) {
+data class Rating(
+    val position: Int,
+    val steps: Int,
+    /** What each step stands for, in the unit of the value and in the order of the steps; empty if the service did not say it clearly */
+    val ranges: List<StepRange> = emptyList(),
+) {
     companion object {
-        /** null unless it is a usable scale */
-        fun of(position: Int?, steps: Int?): Rating? =
-            if (position != null && steps != null && steps in 2..MAX_STEPS && position in 1..steps) Rating(position, steps) else null
+        /** null unless it is a usable scale; [ranges] only count if there is one for every step */
+        fun of(position: Int?, steps: Int?, ranges: List<StepRange> = emptyList()): Rating? =
+            if (position != null && steps != null && steps in 2..MAX_STEPS && position in 1..steps)
+                Rating(position, steps, ranges.takeIf { it.size == steps }.orEmpty())
+            else null
 
         private const val MAX_STEPS = 12
     }
@@ -71,6 +78,10 @@ data class Rating(val position: Int, val steps: Int) {
 
 @Serializable
 data class RatedValue(val value: Double, val rating: Rating? = null)
+
+/** Limits of one step of a [Rating]; the first and the last are open at one end. */
+@Serializable
+data class StepRange(val min: Double? = null, val max: Double? = null)
 
 @Serializable
 data class ValueRange(val min: Double, val max: Double)

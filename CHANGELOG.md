@@ -9,6 +9,7 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 - vicoach as a third service: body measurements with cardioscan mescan. Weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation go to Health Connect, for all measurements regardless of the sync period. The connection is unofficial, and vicoach is only read.
 - New tab "Body" with all measurements and a page for each: muscles by region on a body figure, composition, visceral fat, water, cell fitness, heart, and the history over all measurements. Biological age, training zones and recommendations of vicoach are collapsed at first.
 - Parts of a graphic and their lines belong together: tap a region of the body, a part of a bar or a line, and both are marked. Dragging along a bar walks through its parts.
+- Visceral fat and cell fitness say what they mean, and a tap on a rating scale shows which values each level stands for.
 - The overview shows the latest measurement.
 
 ### Changed

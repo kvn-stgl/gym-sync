@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -198,6 +199,7 @@ class ScreenshotTest {
                 .performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.39f, height * 0.7f)) }
             compose.onNodeWithTag("composition").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)) }
             compose.onNodeWithText("Outside the cells").performClick()
+            compose.onAllNodesWithTag("scale")[0].performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
         }) { MeasurementContent(m, BodySamples.all, now = java.time.Instant.ofEpochMilli(SampleData.nowMs)) }
     }
 

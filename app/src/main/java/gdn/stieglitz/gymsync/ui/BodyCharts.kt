@@ -59,7 +59,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -67,10 +69,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gdn.stieglitz.gymsync.R
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.Rating
+import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.data.TrainingZones
 import gdn.stieglitz.gymsync.data.ValueRange
@@ -92,27 +96,46 @@ private val GAP = 2.dp
 @Composable
 fun ratingText(rating: Rating): String = stringResource(R.string.rating_step, rating.position, rating.steps)
 
-/** The scale of the service: steps of the same width, because it does not say where their limits are. */
+/** "2 to 2.7 kg", "above 4.5 kg" */
 @Composable
-fun RatingScale(rating: Rating, serviceName: String, modifier: Modifier = Modifier) {
+internal fun rangeText(range: StepRange, unit: String): String {
+    val min = range.min?.let { Fmt.num(it) }
+    val max = range.max?.let { Fmt.num(it) }
+    val numbers = when {
+        min == null -> stringResource(R.string.range_below, max.orEmpty())
+        max == null -> stringResource(R.string.range_above, min)
+        min == max -> min
+        else -> stringResource(R.string.range_between, min, max)
+    }
+    return "$numbers $unit"
+}
+
+/**
+ * The scale of the service. The steps have the same width, because they are levels and not an axis.
+ * A tap on one says which values it stands for, if the service named them.
+ */
+@Composable
+fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val text = ratingText(rating)
-    val colors = (1..rating.steps).map { levelColor(it, rating.steps) }
+    val ranges = rating.ranges
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
+    val own = ratingText(rating)
+    val levels = ranges.mapIndexed { i, range -> "${stringResource(R.string.rating_level, i + 1)}: ${rangeText(range, unit)}" }
+    val segments = (0 until rating.steps).map { Segment(it.toFloat() / rating.steps, (it + 1f) / rating.steps, levelColor(it + 1, rating.steps)) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        Canvas(Modifier.fillMaxWidth().height(20.dp).testTag("scale").semantics { contentDescription = text }) {
-            val gap = GAP.toPx()
-            val step = (size.width - gap * (rating.steps - 1)) / rating.steps
-            val bar = 8.dp.toPx()
-            val top = (size.height - bar) / 2
-            colors.forEachIndexed { i, color ->
-                segment(color, Rect(Offset(i * (step + gap), top), Size(step, bar)), i == 0, i == colors.lastIndex)
-            }
-            val center = Offset((rating.position - 1) * (step + gap) + step / 2, size.height / 2)
+        SegmentBar(segments, selected, (listOf(own) + levels).joinToString(". "), "scale", bar = 8.dp, enabled = ranges.isNotEmpty(), overlay = {
+            val center = Offset((rating.position - 0.5f) / rating.steps * size.width - GAP.toPx() / 2, size.height / 2)
             drawCircle(scheme.surfaceContainerLow, 10.dp.toPx(), center)
             drawCircle(scheme.onSurface, 8.dp.toPx(), center)
             drawCircle(scheme.surfaceContainerLow, 3.dp.toPx(), center)
+        }) { selected = it }
+        if (ranges.isNotEmpty()) {
+            val shown = selected ?: (rating.position - 1)
+            val text = if (shown == rating.position - 1) stringResource(R.string.range_own, levels[shown]) else levels[shown]
+            Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
         }
-        Text(stringResource(R.string.rating_step_by, text, serviceName), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        Text(if (ranges.isEmpty()) stringResource(R.string.rating_step_by, own, serviceName) else stringResource(R.string.rating_step_by_tap, serviceName),
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
 }
 
@@ -205,6 +228,9 @@ internal fun SegmentBar(
     description: String,
     tag: String,
     empty: Color? = null,
+    bar: Dp = 24.dp,
+    enabled: Boolean = true,
+    overlay: DrawScope.() -> Unit = {},
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
@@ -213,20 +239,20 @@ internal fun SegmentBar(
     val grown = segments.indices.map { animateFloatAsState(if (it == selected) 1f else 0f, tween(Motion.SHORT), label = "segment") }
     Canvas(
         // As high as a finger needs; the bar itself is thinner
-        Modifier.fillMaxWidth().height(48.dp).testTag(tag).semantics { contentDescription = description }
-            .pointerInput(segments) {
-                detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
+        Modifier.fillMaxWidth().height(if (enabled) 48.dp else 20.dp).testTag(tag).semantics { contentDescription = description }
+            .pointerInput(segments, enabled) {
+                if (enabled) detectTapGestures { p -> segmentAt(segments, p.x / size.width, 24.dp.toPx() / size.width)?.let { select(if (it == marked) null else it) } }
             }
             // Only sideways, so the page still scrolls from here
-            .pointerInput(segments) {
-                detectHorizontalDragGestures { change, _ ->
+            .pointerInput(segments, enabled) {
+                if (enabled) detectHorizontalDragGestures { change, _ ->
                     change.consume()
                     segmentAt(segments, change.position.x / size.width, 0f)?.let { if (it != marked) select(it) }
                 }
             },
     ) {
         fun rect(s: Segment, i: Int, grow: Float): Rect {
-            val height = 24.dp.toPx() + 8.dp.toPx() * grow
+            val height = bar.toPx() + 8.dp.toPx() * grow
             val gap = if (i < segments.lastIndex || s.to < 0.999f) GAP.toPx() else 0f
             return Rect(Offset(s.from * size.width, (size.height - height) / 2), Size((s.to - s.from) * size.width - gap, height))
         }
@@ -236,6 +262,7 @@ internal fun SegmentBar(
             val grow = grown[i].value
             if (grow > 0) rect(s, i, grow).let { drawRoundRect(frame, it.topLeft, it.size, CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = grow) }
         }
+        overlay()
     }
 }
 

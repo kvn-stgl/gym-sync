@@ -86,9 +86,9 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
             Head(m, previous)
             if (m.muscleParts.isNotEmpty()) MusclesCard(m, previous, service)
             if (m.composition.isNotEmpty()) DetailCard(R.string.composition_title, stringResource(R.string.composition_text)) { CompositionBar(m.composition, m.weightKg) }
-            m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, it, "${Fmt.num(it.value)} kg", service) }
+            m.visceralFat?.let { RatedCard(R.string.body_visceral_fat, R.string.visceral_fat_text, it, Fmt.num(it.value), "kg", service) }
             WaterCard(m, service)
-            m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, it, "${Fmt.num1(it.value)} °", service) }
+            m.cellFitness?.let { RatedCard(R.string.body_cell_fitness, R.string.cell_fitness_text, it, Fmt.num1(it.value), "°", service) }
             HeartCard(m, service)
             if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
             Estimates(m, service, now)
@@ -293,10 +293,12 @@ private fun LevelLegend(steps: Int, marked: Int?) {
 /** Share of all muscles and change since the measurement before, as far as both are known. */
 @Composable
 private fun PartDetails(part: BodyPart, m: LedgerMeasurement, previous: LedgerMeasurement?, modifier: Modifier = Modifier) {
-    val value = m.muscleParts[part]?.value ?: return
+    val rated = m.muscleParts[part] ?: return
+    val value = rated.value
     val total = m.muscle?.value
     val before = previous?.muscleParts?.get(part)?.value
     val details = listOfNotNull(
+        rated.rating?.let { r -> r.ranges.getOrNull(r.position - 1)?.let { "${stringResource(R.string.rating_level, r.position)}: ${rangeText(it, "kg")}" } },
         // Of the muscles, not of the body: the percentages of the service mean the latter
         if (total != null && total >= value) stringResource(R.string.part_share, "${Fmt.num1(value / total * 100)} %") else null,
         if (before != null) stringResource(R.string.part_change, changeText(value, before, "kg"), Fmt.date(previous.time)) else null,
@@ -319,13 +321,16 @@ private fun Sides(@StringRes title: Int, m: LedgerMeasurement, right: BodyPart, 
 // ---- Values with a rating, water, heart ----
 
 @Composable
-private fun RatedCard(@StringRes title: Int, value: RatedValue, text: String, service: String) = DetailCard(title) { Rated(value, text, service) }
+private fun RatedCard(@StringRes title: Int, @StringRes about: Int, value: RatedValue, number: String, unit: String, service: String) = DetailCard(title) {
+    Rated(value, number, unit, service)
+    Text(stringResource(about, service), style = MaterialTheme.typography.bodyMedium)
+}
 
 @Composable
-private fun Rated(value: RatedValue, text: String, service: String) {
-    Text(text, style = MaterialTheme.typography.headlineSmall)
+private fun Rated(value: RatedValue, number: String, unit: String, service: String) {
+    Text("$number $unit", style = MaterialTheme.typography.headlineSmall)
     value.rating?.let {
-        RatingScale(it, service)
+        RatingScale(it, service, unit)
     }
 }
 
@@ -345,7 +350,7 @@ private fun WaterCard(m: LedgerMeasurement, service: String) {
         }
         m.waterBalance?.let {
             Text(stringResource(R.string.water_balance), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
-            RatingScale(it, service)
+            RatingScale(it, service, "%")
         }
     }
 }
@@ -378,7 +383,7 @@ private fun Estimates(m: LedgerMeasurement, service: String, now: Instant) {
     m.bioAge?.let {
         ExpandableCard(stringResource(R.string.bio_age_title), sub = by, color = color) {
             Caveat(stringResource(R.string.bio_age_note, service))
-            Rated(it, "${Fmt.num1(it.value)} ${stringResource(R.string.years)}", service)
+            Rated(it, Fmt.num1(it.value), stringResource(R.string.years), service)
         }
     }
     m.trainingZones?.let {

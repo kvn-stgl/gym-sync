@@ -19,6 +19,7 @@ import gdn.stieglitz.gymsync.data.LanistaApi
 import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.Rating
 import gdn.stieglitz.gymsync.data.SourceId
+import gdn.stieglitz.gymsync.data.StepRange
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.data.VicoachApi
@@ -410,6 +411,25 @@ class VicoachTest {
         }
         assertNotNull(Rating.of(7, 7))
         assertNotNull(Rating.of(1, 7))
+    }
+
+    @Test fun `the limits of the levels are read in every spelling, or not at all`() {
+        fun ranges(vararg texts: String): List<StepRange> {
+            val list = texts.joinToString(",") { "\"$it\"" }
+            val json = FakeVicoach.resultJson("x", NOW.toEpochMilli()) { it.replace(
+                """"visceralFat":{"data":{"visceralFat":1.7,"unit":"kg"},${FakeVicoach.rating(4)}}""",
+                """"visceralFat":{"data":{"visceralFat":1.7,"unit":"kg"},"rating":{"positionInRange":2,"numberOfRanges":3,"ranges":[$list]}}""") }
+            val payload = LanistaApi.json.parseToJsonElement(json).jsonObject["payload"]!!.jsonObject
+            return VicoachMapper.map("x", payload, "de", zone, NOW.toEpochMilli()).visceralFat!!.rating!!.also { assertEquals(2, it.position) }.ranges
+        }
+        val expected = listOf(StepRange(min = 9.5), StepRange(8.0, 9.5), StepRange(max = 8.0))
+        assertEquals(expected, ranges(">9,5 kg", "9,5-8,0 kg", "<8,0 kg"))
+        assertEquals(expected, ranges("> 9.5", "8 - 9.5", "< 8"))
+        assertEquals(StepRange(7.0, 7.0), ranges(">9kg", "7kg", "<5kg")[1])
+        assertTrue("words", ranges("low", "medium", "high").isEmpty())
+        assertTrue("another unit", ranges(">9 %", "8-9 %", "<8 %").isEmpty())
+        assertTrue("one is missing", ranges(">9 kg", "<8 kg").isEmpty())
+        assertTrue("one is unclear", ranges(">9 kg", "8 to 9 kg", "<8 kg").isEmpty())
     }
 
     @Test fun `zones are only marked if their name is beyond doubt`() {
