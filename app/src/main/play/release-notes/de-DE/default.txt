@@ -1,4 +1,4 @@
-• Neu: vicoach als dritter Dienst. Deine Körpermessungen mit cardioscan mescan kommen nach Health Connect, auch ältere. Die Anbindung ist inoffiziell und liest nur
-• Neuer Tab „Körper“: Muskeln nach Bereich, Zusammensetzung, Viszeralfett, Wasser, Zellfitness, Herz und Verlauf
-• Tippe auf Körperteile, Balken und Skalen, um Details und Wertebereiche zu sehen
-• Die App fragt nur noch nach Berechtigungen, die deine Dienste brauchen
+• Körpermessungen sind leichter zu lesen: Balken sind beschriftet, Skalen zeigen deinen Wert und die Grenzen der Stufen
+• Neu: Fettmasse mit ihren Teilen, BMI, Bewertungen für Herzfrequenz, HRV, Sauerstoff und Muskelmasse, dein eigener HRV-Normalbereich
+• Sprungmarken zu Körper, Stoffwechsel und Herz
+• Der nächste Sync lädt gespeicherte Messungen dafür einmal neu
