@@ -49,6 +49,7 @@ Facts for the form:
 - **Training data** comes from the user's own accounts at these services and is written to Health Connect on the device. It does not leave the device by any other way.
 - **On the device:** the record of transferred trainings also holds the course of heart rate, power and similar values of a cardio machine, for the graph in the training details. It does not leave the device.
 - **Installed apps:** the app only checks whether its predecessor (`gdn.stieglitz.lanistasync`) is installed, to avoid duplicate trainings. The result is neither stored nor sent.
+- **GitHub:** at most once a day, when the app is opened, it asks `api.github.com` for the latest release, without any user data. **Remove this hint before a Play release:** there Play handles the updates, and the hint would lead to an APK outside Play.
 - **Encryption in transit:** yes (HTTPS only).
 - **Deletion:** disconnecting a service removes its login and, if the user chooses so, the records written for it; uninstalling removes all app data. Data written to Health Connect can be deleted there (or for the app's own records, from the app).
 - **Backups:** off (`android:allowBackup="false"`), so token and password never end up in a cloud backup.

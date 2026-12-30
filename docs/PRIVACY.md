@@ -14,7 +14,8 @@ Gym Sync is an unofficial personal project and not affiliated with Lanista, Tech
 ## Summary
 
 - Gym Sync has **no server of its own**: no developer account, no analytics, no crash reporting, no ads.
-- Data flows only **between the services you connect and Health Connect on your device**. Each service is optional.
+- Your data flows only **between the services you connect and Health Connect on your device**. Each service is optional.
+- To point out new versions, the app asks GitHub for its latest release at most once a day. You can switch this off.
 - Gym Sync **never writes to Lanista, Technogym or vicoach**. It only reads your own trainings and measurements there.
 - In Health Connect, Gym Sync writes your trainings and body measurements and **only changes or deletes records it wrote itself**. It reads only your body weight, and only if you allow it.
 
@@ -77,7 +78,7 @@ In its private storage, Gym Sync keeps:
 - the encrypted Lanista login token;
 - the encrypted Technogym email address and password, if you connect Technogym;
 - the encrypted login session of vicoach, if you connect vicoach;
-- your settings (sync period, appearance, calorie estimate on or off);
+- your settings (such as sync period, appearance, calorie estimate and hints at new versions on or off);
 - a record of the transferred trainings (exercises, sets, averages and the course over time of the machine values, such as heart rate, and how they were written to Health Connect), to detect changes in the services and to show you what was transferred;
 - your body measurements from vicoach with the values and texts listed above, to show them to you;
 - the state of the sync: IDs and times of trainings and measurements and which records the app wrote, to find changes and avoid duplicates;
@@ -88,7 +89,11 @@ Backups are turned off for the app, so none of this ends up in a cloud backup. *
 
 ## Network
 
-Gym Sync connects only to the services you connect: Lanista (`mobile.lanista-training.com`), Technogym (`core.mywellness.com`, `services.mywellness.com`) and vicoach (`vicoach.io`, `auth.vicoach.io`, `api.vicoach.io`, `result-api.vicoach.io`), over HTTPS. The automatic sync runs about every six hours, and only with a network connection. It contacts vicoach once a day, unless you choose a longer interval or only manual loading in the settings.
+Apart from the question about new versions below, Gym Sync connects only to the services you connect: Lanista (`mobile.lanista-training.com`), Technogym (`core.mywellness.com`, `services.mywellness.com`) and vicoach (`vicoach.io`, `auth.vicoach.io`, `api.vicoach.io`, `result-api.vicoach.io`), over HTTPS. The automatic sync runs about every six hours, and only with a network connection. It contacts vicoach once a day, unless you choose a longer interval or only manual loading in the settings.
+
+### New versions
+
+When you open the app, it asks GitHub (`api.github.com`) at most once a day for the latest release of Gym Sync. The request contains no data about you, your trainings or your measurements, and not the version you have installed. As with any request on the internet, GitHub sees your IP address; GitHub's own [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies. The app stores the time of the request, the version of the latest release and which hint you have closed. It downloads and installs nothing. You can switch this off in the settings under "About"; then the app does not contact GitHub on its own.
 
 ## Sharing
 

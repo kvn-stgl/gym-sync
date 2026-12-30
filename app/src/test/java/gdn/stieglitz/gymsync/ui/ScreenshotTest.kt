@@ -251,6 +251,7 @@ class ScreenshotTest {
         debugMode = debug,
         calories = CaloriesUi(calories, granted = true, weight = WeightState.Found(SampleData.weight), cached = null),
         versionName = "1.0.0",
+        updateHints = true,
         dynamicColorSupported = true,
     )
 
@@ -335,6 +336,10 @@ class ScreenshotTest {
                 SourceReport(SourceId.TECHNOGYM, SyncOutcome.NETWORK_ERROR, detail = "timeout"))),
         ), OverviewActions())
     }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun overviewUpdate() = shot("overview_update_de") { OverviewContent(SampleData.overview().copy(update = "1.1.0"), OverviewActions()) }
 
     @Test
     @Config(qualifiers = "+de")

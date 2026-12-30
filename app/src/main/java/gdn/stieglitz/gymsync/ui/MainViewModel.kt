@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -68,6 +69,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ledger.copy(measurements = ledger.measurements.filterValues { states[it.source] != ServiceState.NOT_CONNECTED })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, c.ledgerStore.flow.value.copy(measurements = emptyMap()))
     val debugEntries = c.debugLog.entries
+
+    /** null if this build does not look for updates */
+    val updateHints: StateFlow<Boolean?> = c.store.updates.map { state -> state.enabled.takeIf { c.releasedVersion != null } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Version of a newer release to point out */
+    val update: StateFlow<String?> = c.store.updates.map { state -> c.releasedVersion?.let(state::hint) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private var updateCheck: Job? = null
+
+    /** Looks for a newer release if the last look is a day old. Without a connection it tries again next time. */
+    fun checkForUpdate() {
+        if (c.releasedVersion == null || updateCheck?.isActive == true) return
+        updateCheck = viewModelScope.launch {
+            if (!c.store.updates.first().isDue(System.currentTimeMillis())) return@launch
+            try {
+                c.store.saveUpdateCheck(System.currentTimeMillis(), c.releases.latest())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                c.debugLog.log(DebugCategory.HTTP, "Latest release not read: ${e.javaClass.simpleName}", error = true)
+            }
+        }
+    }
+    fun setUpdateHints(on: Boolean) = viewModelScope.launch { c.store.setUpdateHints(on) }
+    fun dismissUpdate(version: String) = viewModelScope.launch { c.store.dismissUpdate(version) }
 
     val syncRunning: StateFlow<Boolean> = SyncScheduler.nowState(app)
         .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED } }

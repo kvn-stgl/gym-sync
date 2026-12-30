@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -163,6 +164,16 @@ class AppStore(
     val debugMode: Flow<Boolean> = ds.data.map { it[KEY_DEBUG] ?: false }
 
     suspend fun setDebugMode(on: Boolean) { ds.edit { it[KEY_DEBUG] = on } }
+
+    val updates: Flow<UpdateState> = ds.data.map { p ->
+        UpdateState(p[KEY_UPDATE_HINTS] ?: true, p[KEY_UPDATE_CHECKED], p[KEY_UPDATE_LATEST], p[KEY_UPDATE_DISMISSED])
+    }
+    suspend fun setUpdateHints(on: Boolean) { ds.edit { it[KEY_UPDATE_HINTS] = on } }
+    suspend fun dismissUpdate(version: String) { ds.edit { it[KEY_UPDATE_DISMISSED] = version } }
+    /** [latest]: null if GitHub named none; then the one from before stays */
+    suspend fun saveUpdateCheck(atMs: Long, latest: String?) {
+        ds.edit { it[KEY_UPDATE_CHECKED] = atMs; if (latest != null) it[KEY_UPDATE_LATEST] = latest }
+    }
 
     val appearance: Flow<Appearance> = ds.data.map { p ->
         Appearance(
@@ -344,6 +355,10 @@ class AppStore(
         private val KEY_MEASUREMENT_DAYS = intPreferencesKey("measurement_days")
         private val KEY_RESULTS = stringPreferencesKey("source_results")
         private val KEY_REPORT = stringPreferencesKey("last_report")
+        private val KEY_UPDATE_HINTS = booleanPreferencesKey("update_hints")
+        private val KEY_UPDATE_CHECKED = longPreferencesKey("update_checked_at")
+        private val KEY_UPDATE_LATEST = stringPreferencesKey("update_latest")
+        private val KEY_UPDATE_DISMISSED = stringPreferencesKey("update_dismissed")
         private val KEY_DEBUG = booleanPreferencesKey("debug_mode")
         private val KEY_CALORIES = booleanPreferencesKey("estimate_calories")
         private val KEY_WEIGHT_CACHE = stringPreferencesKey("hc_weight_cache")
