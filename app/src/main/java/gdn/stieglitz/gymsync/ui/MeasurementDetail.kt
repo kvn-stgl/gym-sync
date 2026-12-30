@@ -66,6 +66,7 @@ import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.MeasurementAdvice
 import gdn.stieglitz.gymsync.data.RatedValue
 import gdn.stieglitz.gymsync.data.Rating
+import gdn.stieglitz.gymsync.data.TissueKind
 import gdn.stieglitz.gymsync.ui.theme.color
 import gdn.stieglitz.gymsync.ui.theme.spacing
 import java.time.Instant
@@ -100,8 +101,8 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 Section(R.string.section_body, listOfNotNull(m.muscle?.rating, m.fatMass?.rating, m.visceralFat?.rating),
                     // The scale of the regions belongs to the figure: it is rated too, but a tap on it does nothing
                     otherRating = m.muscleParts.values.any { it.rating != null }) { BodySection(m, previous, service) } else null,
-            if (m.waterInCellsKg != null || m.waterOutsideCellsKg != null || m.waterBalance != null || m.cellFitness != null || m.oxygenPercent != null)
-                Section(R.string.section_metabolism, listOfNotNull(m.waterBalance, m.cellFitness?.rating, m.oxygenRating.takeIf { m.oxygenPercent != null })) { MetabolismSection(m, previous, service) } else null,
+            if (m.waterKg != null || m.waterInCellsKg != null || m.waterOutsideCellsKg != null || m.waterBalance != null || m.cellFitness != null || m.oxygenPercent != null)
+                Section(R.string.section_metabolism, listOfNotNull(m.waterRating.takeIf { m.waterKg != null }, m.waterBalance, m.cellFitness?.rating, m.oxygenRating.takeIf { m.oxygenPercent != null })) { MetabolismSection(m, previous, service) } else null,
             if (m.heartRate != null || m.hrvMs != null || m.trainingZones != null)
                 Section(R.string.section_heart, listOfNotNull(m.heartRating.takeIf { m.heartRate != null }, m.hrvRating.takeIf { m.hrvMs != null })) { HeartSection(m, previous, service, now) } else null,
         )
@@ -436,10 +437,17 @@ private fun LedgerMeasurement.outsideShare(): Double? {
 private fun WaterCard(m: LedgerMeasurement, previous: LedgerMeasurement?) {
     val inside = m.waterInCellsKg
     val outside = m.waterOutsideCellsKg
-    if (inside == null && outside == null && m.waterBalance == null) return
+    if (m.waterKg == null && inside == null && outside == null && m.waterBalance == null) return
     DetailCard(R.string.water_title) {
         var selected by rememberSaveable { mutableStateOf<Int?>(null) }
         val missing = stringResource(R.string.body_not_measured)
+        m.waterKg?.let {
+            ValueWithChange("${Fmt.num1(it)} kg", it, previous?.waterKg, "kg", previous)
+            m.composition[TissueKind.WATER]?.let { share ->
+                Text(stringResource(R.string.water_share, "${Fmt.num1(share)} %"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            m.waterRating?.let { rating -> RatingScale(rating, "kg", Modifier.padding(bottom = MaterialTheme.spacing.sm)) }
+        }
         if (inside != null && outside != null) SplitBar(stringResource(R.string.whole_water), stringResource(R.string.water_inside) to inside, stringResource(R.string.water_outside) to outside, selected, { selected = it })
         else if (inside != null || outside != null) {
             ValueRow(stringResource(R.string.water_inside), inside?.let { "${Fmt.num1(it)} kg" } ?: missing)

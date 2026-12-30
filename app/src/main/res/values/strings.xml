@@ -508,7 +508,8 @@
     <string name="tissue_essential_fat">Essential fat</string>
     <string name="tissue_fat_reserve">Fat reserve</string>
     <string name="tissue_excess_fat">Excess fat</string>
-    <string name="water_title">Water distribution</string>
+    <string name="water_title">Water</string>
+    <string name="water_share">%1$s of the body weight</string>
     <string name="water_inside">Inside the cells</string>
     <string name="water_outside">Outside the cells</string>
     <string name="water_balance">Water balance</string>
