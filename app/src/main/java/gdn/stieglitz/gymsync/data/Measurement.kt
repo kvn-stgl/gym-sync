@@ -27,6 +27,8 @@ data class LedgerMeasurement(
     val bodyFatPercent: Double? = null,
     val leanMassKg: Double? = null,
     val waterKg: Double? = null,
+    /** Rates [waterKg]; [waterBalance] is about how the water is spread */
+    val waterRating: Rating? = null,
     val heartRate: Double? = null,
     val oxygenPercent: Double? = null,
     val hrvMs: Double? = null,
@@ -65,7 +67,7 @@ data class LedgerMeasurement(
 
     /** false if the service delivered nothing the app can use */
     val hasValues get() = copy(inHealthConnect = emptySet(), hrvNormal = null, hrvOwnNormal = null, heartRating = null, oxygenRating = null, hrvRating = null,
-        waterBalance = null, advice = null) !=
+        waterRating = null, waterBalance = null, advice = null) !=
         LedgerMeasurement(id, source, time, status, syncedAtMs)
 }
 

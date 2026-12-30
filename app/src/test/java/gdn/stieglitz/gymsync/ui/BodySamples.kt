@@ -33,7 +33,7 @@ object BodySamples {
     private fun sample(id: String, time: String, weight: Double, fat: Double, muscle: Double, visceral: Double, shift: Int = 0) = LedgerMeasurement(
         id = id, source = SourceId.VICOACH, time = time, syncedAtMs = SampleData.nowMs,
         inHealthConnect = setOf("weight", "bodyFat", "bodyWater", "leanMass", "heartRate", "oxygen", "hrv"),
-        weightKg = weight, bodyFatPercent = fat, leanMassKg = weight * (100 - fat) / 100, waterKg = weight * 0.58,
+        weightKg = weight, bodyFatPercent = fat, leanMassKg = weight * (100 - fat) / 100, waterKg = weight * 0.58, waterRating = rising(weight * 0.58, 5 - shift).rating,
         heartRate = 62.0, oxygenPercent = 97.0, hrvMs = 48.0, hrvNormal = ValueRange(20.0, 70.0),
         hrvOwnNormal = if (shift == 0) ValueRange(38.0, 56.0) else null, heartRating = Rating(7, 7, heartRanges), oxygenRating = Rating(3, 3, oxygenRanges), hrvRating = Rating(3, 3),
         bmi = weight / 3.24,

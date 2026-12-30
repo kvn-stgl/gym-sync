@@ -132,7 +132,7 @@ Paths are relative to `payload.result`. Every block has a `unit`; the app leaves
 | `overview` | `muscleProtein`, `water`, `passiveBodyTissue`, `essentialFat`, `fatReserve`, `excessiveFat` (together 100), `fatFreeMassValue`, `fatMassValue` (together 100) | % |
 | `muscleMass` | `total` | kg |
 | `muscleDistribution` | per `leftArm`, `rightArm`, `trunk`, `leftLeg`, `rightLeg`: `total`, `totalPercentAbsolute` | kg |
-| `water` | `total`, `intraCellularWater`, `extraCellularWater` | kg |
+| `water` | `total`, `intraCellularWater`, `extraCellularWater`; its `rating` is about `total`, with limits in kg | kg |
 | `waterBalance` | only its `rating` is used, whose limits are in %. `waterBalance` is `extraCellularWater` / `total` × 100, which the app calculates itself | kg |
 | `fatMass` | `total`, made of `essentialFat`, `fatReserve`, `excessiveFat` (the same in percent of the body weight with the suffix `Percent`, not used) | kg |
 | `visceralFat` | `visceralFat` | kg |

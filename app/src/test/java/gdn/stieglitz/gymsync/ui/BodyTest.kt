@@ -125,7 +125,7 @@ class BodyTest {
             compose.onNodeWithText("tap a level", substring = true).assertExists()
         }
         shown = m.copy(muscle = m.muscle?.plain(), fatMass = m.fatMass?.plain(), visceralFat = m.visceralFat?.plain(), cellFitness = m.cellFitness?.plain(),
-            waterBalance = m.waterBalance?.copy(ranges = emptyList()), heartRating = m.heartRating?.copy(ranges = emptyList()),
+            waterRating = m.waterRating?.copy(ranges = emptyList()), waterBalance = m.waterBalance?.copy(ranges = emptyList()), heartRating = m.heartRating?.copy(ranges = emptyList()),
             oxygenRating = m.oxygenRating?.copy(ranges = emptyList()), hrvRating = m.hrvRating?.copy(ranges = emptyList()))
         for (tab in listOf("Body", "Metabolism", "Heart")) {
             tab(tab)
@@ -367,15 +367,33 @@ class BodyTest {
     }
 
     @Test
+    fun `all water has its value, share, change and rating before how it is spread`() {
+        show(tab = "Metabolism")
+        val order = listOf("Water", "46.2 kg", "58 % of the body weight", "Level 5: 44.8 to 47.6 kg (your value)", "Share of the body water (46.2 kg)", "Water balance")
+        assertEquals(order, order.sortedBy { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y })
+        compose.onNodeWithText("-0.9 kg since", substring = true).assertExists()
+    }
+
+    @Test
+    fun `water that was only measured in total has a card without a scale`() {
+        val bare = LedgerMeasurement("x", m.source, m.time, waterKg = 46.0)
+        show(bare, listOf(bare), tab = "Metabolism")
+        compose.onNodeWithText("46 kg").assertExists()
+        compose.onNodeWithTag("scale").assertDoesNotExist()
+        compose.onNodeWithTag("split").assertDoesNotExist()
+        compose.onNodeWithText("ratings on this page", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `each section has a tab that says which one is open`() {
         show()
         assertEquals(mapOf("Overview" to true, "Body" to false, "Metabolism" to false, "Heart" to false), tabs())
-        for ((tab, content) in listOf("Heart" to "Heart rate variability", "Body" to "Composition", "Metabolism" to "Water distribution", "Overview" to "History")) {
+        for ((tab, content) in listOf("Heart" to "Heart rate variability", "Body" to "Composition", "Metabolism" to "Water", "Overview" to "History")) {
             tab(tab)
             assertEquals(setOf(tab), tabs().filterValues { it }.keys)
             compose.onNodeWithText(content).assertExists()
         }
-        compose.onNodeWithText("Water distribution").assertDoesNotExist()
+        compose.onNodeWithText("Water").assertDoesNotExist()
     }
 
     @Test
@@ -384,7 +402,7 @@ class BodyTest {
         compose.onAllNodesWithTag("split").onFirst().performTouchInput { swipeLeft() }
         compose.waitForIdle()
         assertEquals(true, tabs()["Metabolism"])
-        val title = top("Water distribution") + 10
+        val title = compose.onNodeWithText("Water").fetchSemanticsNode().positionInRoot.y + 10
         compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.9f, title), androidx.compose.ui.geometry.Offset(width * 0.1f, title)) }
         compose.waitForIdle()
         assertEquals(true, tabs()["Heart"])
@@ -400,7 +418,7 @@ class BodyTest {
 
     @Test
     fun `the open tab stays when a new load adds or removes one before it`() {
-        val less = m.copy(waterInCellsKg = null, waterOutsideCellsKg = null, waterBalance = null, cellFitness = null, oxygenPercent = null)
+        val less = m.copy(waterKg = null, waterInCellsKg = null, waterOutsideCellsKg = null, waterBalance = null, cellFitness = null, oxygenPercent = null)
         var shown by mutableStateOf(m)
         compose.setContent { GymSyncTheme { MeasurementContent(shown, BodySamples.all, now = soon) } }
         tab("Heart")
