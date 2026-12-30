@@ -135,26 +135,24 @@ internal fun limits(ranges: List<StepRange>): List<Double?> = ranges.zipWithNext
  * The scale of the service. The steps have the same width, because they are levels and not an axis.
  * Thin and with a marker, so it does not look like a [SegmentBar] of shares. A tap on a level says
  * which values it stands for, if the service named them.
- *
- * @param value what stands above the marker; without it the level
+ * The value itself stands above the scale, and who rates it is said once per page.
  */
 @Composable
-fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Modifier = Modifier, value: String? = null) {
-    val scheme = MaterialTheme.colorScheme
+fun RatingScale(rating: Rating, unit: String, modifier: Modifier = Modifier) {
     val ranges = rating.ranges
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val own = ratingText(rating)
     val levels = ranges.mapIndexed { i, range -> "${stringResource(R.string.rating_level, i + 1)}: ${rangeText(range, unit)}" }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs)) {
-        ScaleBar(rating.steps, rating, value ?: stringResource(R.string.rating_level, rating.position), (listOf(own) + levels).joinToString(". "),
+        ScaleBar(rating.steps, rating, (listOf(own) + levels).joinToString(". "),
             selected, enabled = ranges.isNotEmpty()) { selected = it }
-        if (ranges.isNotEmpty()) {
-            val shown = selected ?: (rating.position - 1)
-            val text = if (shown == rating.position - 1) stringResource(R.string.range_own, levels[shown]) else levels[shown]
-            Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
+        val shown = selected ?: (rating.position - 1)
+        val text = when {
+            ranges.isEmpty() -> own
+            shown == rating.position - 1 -> stringResource(R.string.range_own, levels[shown])
+            else -> levels[shown]
         }
-        Text(if (ranges.isEmpty()) stringResource(R.string.rating_step_by, own, serviceName) else stringResource(R.string.rating_step_by_tap, serviceName),
-            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -162,10 +160,10 @@ fun RatingScale(rating: Rating, serviceName: String, unit: String, modifier: Mod
  * The levels as a thin bar, the limits between them below, and which end is the better one. Always
  * equally high, so nothing jumps when a value appears on it.
  *
- * @param rating where the marker with [value] stands; without it the bar only explains the levels
+ * @param rating where the marker stands; without it the bar only explains the levels
  */
 @Composable
-internal fun ScaleBar(steps: Int, rating: Rating?, value: String?, description: String, selected: Int? = null, enabled: Boolean = false, tag: String = "scale", onSelect: (Int?) -> Unit = {}) {
+internal fun ScaleBar(steps: Int, rating: Rating?, description: String, selected: Int? = null, enabled: Boolean = false, tag: String = "scale", onSelect: (Int?) -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val segments = (0 until steps).map { Segment(it.toFloat() / steps, (it + 1f) / steps, levelColor(it + 1, steps)) }
     val at = rating?.let { (it.position - 0.5f) / steps }
@@ -173,7 +171,6 @@ internal fun ScaleBar(steps: Int, rating: Rating?, value: String?, description: 
     Column {
         // The bar is as high as a finger needs, its texts belong right next to what is drawn
         Column(verticalArrangement = Arrangement.spacedBy(if (enabled) (-10).dp else 0.dp)) {
-            BarTexts(listOfNotNull(if (at != null && value != null) at to value else null), MaterialTheme.typography.labelLarge, scheme.onSurface)
             SegmentBar(segments, selected, description, tag, bar = 6.dp, enabled = enabled, overlay = {
                 if (at != null) marker(at * size.width - GAP.toPx() / 2, scheme.onSurface, scheme.surfaceContainerLow)
             }, onSelect = onSelect)
@@ -501,7 +498,11 @@ fun FatBar(parts: Map<TissueKind, Double>) {
     }
 }
 
-/** Two parts of one [whole] in kilograms. A tap on the bar marks the line and the other way round. */
+/**
+ * Two parts of one [whole] in kilograms. A tap on the bar marks the line and the other way round.
+ *
+ * @param lines false if the values are listed elsewhere: then the bar alone names them, except with large type, which does not fit into it
+ */
 @Composable
 fun SplitBar(
     whole: String,
@@ -509,18 +510,22 @@ fun SplitBar(
     right: Pair<String, Double>,
     selected: Int?,
     onSelect: (Int?) -> Unit,
+    lines: Boolean = true,
 ) {
     fun text(kg: Double, share: Double) = "${Fmt.num1(kg)} kg, ${Fmt.num1(share)} %"
     val part = (left.second / (left.second + right.second)).toFloat()
     val share = Math.round(left.second / (left.second + right.second) * 1000) / 10.0
     val rows = listOf(left.first to text(left.second, share), right.first to text(right.second, 100 - share))
     val colors = pairColors().toList()
+    val listed = lines || LocalDensity.current.fontScale > STACK_FROM
     Column {
         BarCaption("$whole (${Fmt.num1(left.second + right.second)} kg)", selected?.let { "${rows[it].first} ${rows[it].second}" })
         SegmentBar(listOf(Segment(0f, part, colors[0]), Segment(part, 1f, colors[1])), selected,
             rows.joinToString(", ") { "${it.first} ${it.second}" }, "split",
-            labels = listOf(left, right).map { (label, kg) -> listOf("$label ${Fmt.num1(kg)} kg", "${Fmt.num1(kg)} kg") }, onSelect = onSelect)
-        Column(Modifier.selectableGroup()) {
+            labels = listOf(left, right).mapIndexed { i, (label, kg) ->
+                listOfNotNull(if (listed) null else "$label ${rows[i].second}", "$label ${Fmt.num1(kg)} kg", "${Fmt.num1(kg)} kg")
+            }, onSelect = onSelect)
+        if (listed) Column(Modifier.selectableGroup()) {
             rows.forEachIndexed { i, (label, value) ->
                 SelectableValue(label, value, i == selected, { onSelect(if (i == selected) null else i) }) { Swatch(colors[i]) }
             }
@@ -530,12 +535,11 @@ fun SplitBar(
 
 /** A value in front of the range that counts as normal, with its limits. */
 @Composable
-fun RangeBar(value: Double, normal: ValueRange, text: String, description: String) {
+fun RangeBar(value: Double, normal: ValueRange, description: String) {
     val scheme = MaterialTheme.colorScheme
     val end = maxOf(normal.max, value) * 1.15
     fun x(v: Double) = (v / end).toFloat()
     Column {
-        BarTexts(listOf(x(value) to text), MaterialTheme.typography.labelLarge, scheme.onSurface)
         Canvas(Modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = description }) {
             val bar = 6.dp.toPx()
             val top = (size.height - bar) / 2

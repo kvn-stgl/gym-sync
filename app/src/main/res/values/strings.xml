@@ -447,8 +447,8 @@
 
     <!-- Body measurements: rating -->
     <string name="rating_step">Level\u00a0%1$d\u00a0of\u00a0%2$d</string>
-    <string name="rating_step_by">%1$s, rated by %2$s (higher is better)</string>
-    <string name="rating_step_by_tap">Rated by %1$s. Tap a level for its values.</string>
+    <string name="ratings_by">The ratings on this page are from %1$s.</string>
+    <string name="ratings_tap">Where a scale names limits, tap a level for its values.</string>
     <string name="range_own">%1$s (your value)</string>
     <string name="range_between">%1$s to %2$s</string>
     <string name="range_above">above %1$s</string>
@@ -456,7 +456,6 @@
     <string name="what_it_means">What does this mean? %1$s</string>
     <string name="visceral_fat_text">Fat deep in the belly, around organs such as the liver and the intestines, so it cannot be seen from outside. Some of it is normal. A lot of it raises the risk of high blood pressure, heart disease and type 2 diabetes. It responds well to exercise and diet. The value is an estimate from %1$s and not a medical finding: how it develops says more than a single number.</string>
     <string name="cell_fitness_text">An angle in degrees, measured with a weak current through the body. %1$s calls it the phase angle. It reflects how many cells the body has, how intact their membranes are, and how water is spread inside and outside them. A higher value usually goes with more muscle and well-supplied cells. It falls with age and differs between women and men, so compare it with your own earlier values. It is not a medical finding.</string>
-    <string name="rating_by">Rated by %1$s. A higher level is the one it considers better.</string>
     <string name="rating_worse">less favourable</string>
     <string name="rating_better">more favourable</string>
     <string name="whole_weight">Share of the body weight</string>
