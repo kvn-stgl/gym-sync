@@ -21,6 +21,7 @@ import gdn.stieglitz.gymsync.data.ClientOutdatedException
 import gdn.stieglitz.gymsync.data.DebugCategory
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.SourceReport
+import gdn.stieglitz.gymsync.data.SourceResult
 import gdn.stieglitz.gymsync.data.MfaRequiredException
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.SyncReport
@@ -43,6 +44,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val force = inputData.getBoolean(KEY_FORCE, false)
         val only = inputData.getStringArray(KEY_FORCE_ONLY)?.map(SourceId::valueOf)?.toSet()
         // The report stores codes and numbers; the UI turns them into text in the current language
+        var tried = emptySet<SourceId>()
         suspend fun report(outcome: SyncOutcome, e: Exception? = null, run: RunResult? = null, blocked: Set<SourceId> = emptySet(), weightMissing: Boolean = false) {
             val ok = outcome == SyncOutcome.SUCCESS
             val r = run?.total
@@ -50,7 +52,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             c.debugLog.log(DebugCategory.WORKER, "Run finished (attempt ${runAttemptCount + 1}): $outcome" +
                 (r?.let { ", ${it.summary()}" } ?: "") + (detail?.let { ", $it" } ?: ""), error = !ok)
             c.store.saveReport(SyncReport(System.currentTimeMillis(), ok, outcome, r?.counts(), weightMissing, detail, r?.requests ?: 0,
-                run?.sources.orEmpty().map(SourceRun::report) + blocked.map { SourceReport(it, SyncOutcome.PERMISSIONS_MISSING) }, workId = id.toString()))
+                run?.sources.orEmpty().map(SourceRun::report) + blocked.map { SourceReport(it, SyncOutcome.PERMISSIONS_MISSING) }, workId = id.toString()), tried)
         }
         c.debugLog.log(DebugCategory.WORKER, "Worker started: force=$force, id=$id")
 
@@ -60,11 +62,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             return Result.success()
         }
         val asked = inputData.getBoolean(KEY_ASKED, false)
-        val resting = if (!asked && !isDue(c.store.vicoachLoadDays.first(), c.store.loadedAt.first()[SourceId.VICOACH], System.currentTimeMillis())) setOf(SourceId.VICOACH) else emptySet()
+        val resting = if (!asked && !isDue(c.store.vicoachLoadDays.first(), c.store.results.first()[SourceId.VICOACH], System.currentTimeMillis())) setOf(SourceId.VICOACH) else emptySet()
         if (resting.isNotEmpty()) c.debugLog.log(DebugCategory.WORKER, "Left out until it is due or asked for: ${resting.joinToString()}")
         val connected = c.store.connected() - resting
         // Not a failure, and no report: the last one may say why a service was logged out
         if (connected.isEmpty()) return Result.success()
+        tried = connected
         if (c.health.availability() != HealthConnectGateway.Availability.AVAILABLE) {
             report(SyncOutcome.HC_UNAVAILABLE)
             return Result.failure()
@@ -72,7 +75,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // A service that lacks permissions does not hold up the others
         val blocked = SourcePermissions.blocked(connected, c.health.granted())
         if (blocked.containsAll(connected)) {
-            report(SyncOutcome.PERMISSIONS_MISSING)
+            // Names the services: one that was left out has no part in this
+            report(SyncOutcome.PERMISSIONS_MISSING, blocked = blocked)
             return Result.failure()
         }
         return try {
@@ -122,14 +126,17 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 }
 
 /**
- * Whether the automatic sync reads a source that is set to every [days] days. A little early counts:
- * the runs are about six hours apart and drift, so a day would otherwise become a day and a quarter.
+ * Whether the automatic sync reads a source that is set to every [days] days, after its [last] result.
+ * A failure is tried again at the next run, and measurements that keep failing at least daily.
+ * A little early counts: the runs are about six hours apart and drift, so a day would otherwise become
+ * a day and a quarter.
  */
-internal fun isDue(days: Int, loadedAtMs: Long?, nowMs: Long): Boolean = when {
+internal fun isDue(days: Int, last: SourceResult?, nowMs: Long): Boolean = when {
     days <= AppStore.LOAD_MANUALLY -> false
-    // Never, or the clock was set back
-    loadedAtMs == null || loadedAtMs > nowMs -> true
-    else -> nowMs - loadedAtMs >= TimeUnit.DAYS.toMillis(days.toLong()) - TimeUnit.HOURS.toMillis(3)
+    last == null || last.again || last.report.outcome != SyncOutcome.SUCCESS -> true
+    // The clock was set back
+    last.finishedAtEpochMs > nowMs -> true
+    else -> nowMs - last.finishedAtEpochMs >= TimeUnit.DAYS.toMillis(if (last.incomplete) 1 else days.toLong()) - TimeUnit.HOURS.toMillis(3)
 }
 
 /** The sources a forced run reads in full: those asked for, of which a retry repeats only the ones that failed. null = all */

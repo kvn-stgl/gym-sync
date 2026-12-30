@@ -102,10 +102,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (connected - SourcePermissions.blocked(connected, granted)).isNotEmpty()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** null until read */
-    val services: StateFlow<Map<SourceId, ServiceUi>?> = combine(c.store.services, c.store.lastReport, c.store.loadedAt, granted, _availability) { states, report, loadedAt, granted, availability ->
+    val services: StateFlow<Map<SourceId, ServiceUi>?> = combine(c.store.services, c.store.results, granted, _availability) { states, results, granted, availability ->
         states.mapValues { (source, state) ->
-            val own = report?.sources?.firstOrNull { it.source == source }
-            ServiceUi(state, own, own?.let { report.finishedAtEpochMs } ?: loadedAt[source],
+            val last = results[source]
+            ServiceUi(state, last?.report, last?.finishedAtEpochMs,
                 permissionsMissing = availability == HealthConnectGateway.Availability.AVAILABLE && !granted.containsAll(SourcePermissions.requested(setOf(source))))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -254,9 +254,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun exportDebugLog(): String = c.debugLog.export()
     /** Removes all own records from Health Connect and clears state and ledger. */
     fun resetSyncState() = viewModelScope.launch {
+        // Before, in case the app is closed meanwhile, and after, in case a sync was still running
+        c.store.forgetResults()
         runCatching { c.engine().purge() }.onFailure {
             c.debugLog.log(DebugCategory.HEALTH, "Reset failed: ${it.javaClass.simpleName}", it.message, error = true)
         }
+        c.store.forgetResults()
     }
 }
 

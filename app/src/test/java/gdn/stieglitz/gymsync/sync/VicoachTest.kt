@@ -357,6 +357,29 @@ class VicoachTest {
         assertEquals(setOf("VICOACH/scan-new"), storage.ledger.measurements.keys)
     }
 
+    @Test fun `a type that is allowed later also reaches measurements before the period, without asking again`() = runTest {
+        health.denied += BodyFatRecord::class
+        sync()
+        val before = state.getValue("scan-old").signature
+        health.denied.clear(); health.upserted.clear(); server.calls.clear()
+        engine.run(30, measurementDays = 365).error?.let { throw it }
+        assertTrue("vicoach-bodyfat-scan-old" in ids)
+        assertEquals(0, server.count("/result"))
+        assertEquals(before, state.getValue("scan-old").signature)
+        assertTrue(state.getValue("scan-old").leftOut.isEmpty())
+    }
+
+    @Test fun `a half written measurement before the period is finished`() = runTest {
+        server.scans.remove("scan-new")
+        health.stopAfterUpsert = true
+        assertTrue(runCatching { engine.run(30) }.let { it.isFailure || it.getOrThrow().error != null })
+        assertNull(ledger("scan-old"))
+        health.stopAfterUpsert = false
+        engine.run(30, measurementDays = 365).error?.let { throw it }
+        assertNotNull(ledger("scan-old"))
+        assertEquals(1, engine.run(30, measurementDays = 0).total!!.measurementsUnchanged)
+    }
+
     @Test fun `a measurement deleted at vicoach is removed`() = runTest {
         sync()
         server.scans.remove("scan-old")

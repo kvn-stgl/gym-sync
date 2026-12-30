@@ -28,7 +28,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import gdn.stieglitz.gymsync.data.loadedAt
+import gdn.stieglitz.gymsync.data.after
+import gdn.stieglitz.gymsync.data.SyncCounts
+import gdn.stieglitz.gymsync.data.SourceResult
 import org.junit.Test
 
 /** A second source whose workouts have their own IDs, several per day possible. */
@@ -256,24 +258,52 @@ class MultiSourceTest {
         listOf(plain, vicoach, all).forEach { assertEquals(it, SyncRequest.fromTags(it.tags() + "SyncWorker")) }
     }
 
+    private fun vicoach(at: Long, outcome: SyncOutcome = SyncOutcome.SUCCESS, skipped: Int = 0) = SyncReport(at, outcome == SyncOutcome.SUCCESS, outcome,
+        sources = listOf(SourceReport(SourceId.VICOACH, outcome, SyncCounts(0, 0, 0, 0, 0, 0, measurementsSkipped = skipped))))
+    private fun results(vararg runs: SyncReport) = runs.fold(emptyMap<SourceId, SourceResult>()) { all, run -> all.after(run) }
+
     @Test fun `the automatic sync reads vicoach only when its interval is over`() {
         val hour = 3_600_000L
         val now = 1000 * hour
+        fun last(at: Long) = results(vicoach(at))[SourceId.VICOACH]
         assertFalse("manually", isDue(0, null, now))
-        assertFalse("manually, however long ago", isDue(0, 1, now))
+        assertFalse("manually, however long ago", isDue(0, last(1), now))
         assertTrue("never loaded", isDue(1, null, now))
-        assertFalse(isDue(1, now - 18 * hour, now))
-        assertTrue("the run closest to a day", isDue(1, now - 22 * hour, now))
-        assertFalse(isDue(7, now - 6 * 24 * hour, now))
-        assertTrue(isDue(7, now - 7 * 24 * hour, now))
-        assertTrue("the clock was set back", isDue(28, now + hour, now))
+        assertFalse(isDue(1, last(now - 18 * hour), now))
+        assertTrue("the run closest to a day", isDue(1, last(now - 22 * hour), now))
+        assertFalse(isDue(7, last(now - 6 * 24 * hour), now))
+        assertTrue(isDue(7, last(now - 7 * 24 * hour), now))
+        assertTrue("the clock was set back", isDue(14, last(now + hour), now))
     }
 
-    @Test fun `the time of the last load outlives reports of runs without that source`() {
-        fun report(at: Long, vararg sources: Pair<SourceId, SyncOutcome>) = SyncReport(at, true, sources = sources.map { SourceReport(it.first, it.second) })
-        val both = report(1, SourceId.LANISTA to SyncOutcome.SUCCESS, SourceId.VICOACH to SyncOutcome.SUCCESS)
-        assertEquals(mapOf(SourceId.LANISTA to 2L, SourceId.VICOACH to 1L), loadedAt(listOf(both, report(2, SourceId.LANISTA to SyncOutcome.SUCCESS))))
-        assertEquals("a failure does not count", 1L, loadedAt(listOf(both, report(2, SourceId.VICOACH to SyncOutcome.NETWORK_ERROR)))[SourceId.VICOACH])
+    @Test fun `a failure makes vicoach due at the next run, however recent the last success`() {
+        val now = 1_000_000_000L
+        val failed = results(vicoach(now - 2), vicoach(now - 1, SyncOutcome.ERROR))
+        assertTrue(isDue(14, failed[SourceId.VICOACH], now))
+        assertFalse("but not with manual loading", isDue(0, failed[SourceId.VICOACH], now))
+        // Before it got to any service
+        val early = SyncReport(now - 1, false, SyncOutcome.HC_UNAVAILABLE)
+        val loaded = results(vicoach(now - 2))
+        assertTrue(isDue(14, loaded.after(early, setOf(SourceId.VICOACH))[SourceId.VICOACH], now))
+        assertFalse("it was left out of that run", isDue(14, loaded.after(early, setOf(SourceId.LANISTA))[SourceId.VICOACH], now))
+    }
+
+    @Test fun `a skipped measurement is tried at the next run and then daily`() {
+        val hour = 3_600_000L
+        val once = results(vicoach(0, skipped = 1))
+        assertTrue(isDue(14, once[SourceId.VICOACH], 6 * hour))
+        val twice = once.after(vicoach(6 * hour, skipped = 1))
+        assertFalse(isDue(14, twice[SourceId.VICOACH], 12 * hour))
+        assertTrue(isDue(14, twice[SourceId.VICOACH], 30 * hour))
+        assertFalse("all there", isDue(14, twice.after(vicoach(30 * hour))[SourceId.VICOACH], 60 * hour))
+    }
+
+    @Test fun `a run without vicoach keeps its last result, also an error`() {
+        val lanista = SyncReport(2, true, SyncOutcome.SUCCESS, sources = listOf(SourceReport(SourceId.LANISTA, SyncOutcome.SUCCESS)))
+        val all = results(vicoach(1, SyncOutcome.ACCESS_RESTRICTED), lanista)
+        assertEquals(SyncOutcome.ACCESS_RESTRICTED, all.getValue(SourceId.VICOACH).report.outcome)
+        assertEquals(1L, all.getValue(SourceId.VICOACH).finishedAtEpochMs)
+        assertEquals(2L, all.getValue(SourceId.LANISTA).finishedAtEpochMs)
     }
 
     @Test fun `a source that is left out keeps what it has`() = runTest {

@@ -5,11 +5,11 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -88,9 +88,26 @@ data class SourceReport(
     val requests: Int = 0,
 )
 
-/** When each source was last read without an error, according to [reports], the oldest first. */
-internal fun loadedAt(reports: List<SyncReport>): Map<SourceId, Long> =
-    reports.flatMap { r -> r.sources.filter { it.outcome == SyncOutcome.SUCCESS }.map { it.source to r.finishedAtEpochMs } }.toMap()
+/** How the last run that got to a source went for it. Not every run reads every source, so the last [SyncReport] does not tell. */
+@Serializable
+data class SourceResult(
+    val report: SourceReport,
+    val finishedAtEpochMs: Long,
+    /** Something is missing, so the next automatic sync reads the source even if its interval is not over */
+    val again: Boolean = false,
+) {
+    /** Some measurements could not be read or written */
+    val incomplete: Boolean get() = (report.counts?.measurementsSkipped ?: 0) > 0
+}
+
+/** Adds what [run] says about its sources. [tried]: those it was meant to read, for a run that failed before it got to any. */
+internal fun Map<SourceId, SourceResult>.after(run: SyncReport, tried: Set<SourceId> = emptySet()): Map<SourceId, SourceResult> =
+    if (run.sources.isEmpty() && !run.ok) mapValues { (source, last) -> if (source in tried) last.copy(again = true) else last }
+    else this + run.sources.associate { own ->
+        val new = SourceResult(own, run.finishedAtEpochMs)
+        // Only once at the next run: what still cannot be read then waits for a day, see isDue
+        own.source to new.copy(again = new.incomplete && this[own.source]?.incomplete != true)
+    }
 
 /** Light or dark appearance; SYSTEM follows the device setting. Stored by name. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -239,7 +256,10 @@ class AppStore(
 
     /** The user disconnected the service: drop the login, keep the sync state so no duplicates are written later. */
     suspend fun disconnect(source: SourceId) {
-        ds.edit { it.remove(tokenKey(source)); it.remove(loginNeededKey(source)); it.remove(disconnectingKey(source)) }
+        ds.edit { p ->
+            p.remove(tokenKey(source)); p.remove(loginNeededKey(source)); p.remove(disconnectingKey(source))
+            p.saveResults(p.results() - source)
+        }
     }
 
     /**
@@ -247,7 +267,13 @@ class AppStore(
      * writes them again. Stored, so the deletion can go on after a restart of the app.
      * Ends with [disconnect] or, if deleting failed, with [cancelDisconnecting].
      */
-    suspend fun startDisconnecting(source: SourceId) { ds.edit { it[disconnectingKey(source)] = true } }
+    suspend fun startDisconnecting(source: SourceId) {
+        ds.edit { p ->
+            p[disconnectingKey(source)] = true
+            // If deleting fails halfway, the next automatic sync brings back what is gone
+            p.saveResults(p.results().mapValues { (id, last) -> if (id == source) last.copy(again = true) else last })
+        }
+    }
     suspend fun cancelDisconnecting(source: SourceId) { ds.edit { it.remove(disconnectingKey(source)) } }
     suspend fun disconnecting(): Set<SourceId> = services.first().filterValues { it == ServiceState.DISCONNECTING }.keys
 
@@ -259,8 +285,20 @@ class AppStore(
     val measurementDays: Flow<Int> = ds.data.map { it[KEY_MEASUREMENT_DAYS] ?: ALL_MEASUREMENTS }
     suspend fun setMeasurementDays(days: Int) { ds.edit { it[KEY_MEASUREMENT_DAYS] = days } }
 
-    /** When a source was last read without an error. Not every sync reads every source, so the last report does not tell. */
-    val loadedAt: Flow<Map<SourceId, Long>> = ds.data.map { p -> SourceId.entries.mapNotNull { id -> p[loadedAtKey(id)]?.let { id to it } }.toMap() }
+    /** How it last went for each source, also if the last run left it out */
+    val results: Flow<Map<SourceId, SourceResult>> = ds.data.map { it.results() }
+    /** After everything was deleted: nothing counts as read any more */
+    suspend fun forgetResults() { ds.edit { it.saveResults(emptyMap()) } }
+
+    /** Until 0.4 they were only in the last report. */
+    private fun Preferences.results(): Map<SourceId, SourceResult> {
+        this[KEY_RESULTS]?.let { text ->
+            return runCatching { LanistaApi.json.decodeFromString<Map<SourceId, SourceResult>>(text) }.getOrDefault(emptyMap())
+        }
+        val last = this[KEY_REPORT]?.let { runCatching { LanistaApi.json.decodeFromString<SyncReport>(it) }.getOrNull() }
+        return last?.let { emptyMap<SourceId, SourceResult>().after(it) }.orEmpty()
+    }
+    private fun MutablePreferences.saveResults(results: Map<SourceId, SourceResult>) { this[KEY_RESULTS] = LanistaApi.json.encodeToString(results) }
 
     suspend fun setWindowDays(days: Int) { ds.edit { it[KEY_WINDOW] = days } }
 
@@ -278,11 +316,13 @@ class AppStore(
         ds.edit { it[namesKey(source)] = LanistaApi.json.encodeToString(names) }
     }
 
-    suspend fun saveReport(report: SyncReport) {
-        // The report before too: up to 0.4 the time was only in there
-        val before = lastReport.first()
+    /** [tried]: the sources the run was meant to read */
+    suspend fun saveReport(report: SyncReport, tried: Set<SourceId> = emptySet()) {
         ds.edit { p ->
-            loadedAt(listOfNotNull(before, report)).forEach { (source, at) -> p[loadedAtKey(source)] = at }
+            // A service the user disconnected during the run stays forgotten
+            val gone = SourceId.entries.filter { p[disconnectingKey(it)] == true || (p[tokenKey(it)] == null && p[loginNeededKey(it)] != true) }.toSet()
+            val before = p.results()
+            p.saveResults(before.after(report, tried).filterKeys { it !in gone } + before.filterKeys { it in gone })
             p[KEY_REPORT] = LanistaApi.json.encodeToString(report)
         }
     }
@@ -299,10 +339,10 @@ class AppStore(
         private fun stateKey(source: SourceId) = stringPreferencesKey(source.storageKey("sync_state"))
         private fun namesKey(source: SourceId) = stringPreferencesKey(source.storageKey("exercise_names"))
         private fun loadDaysKey(source: SourceId) = intPreferencesKey(source.storageKey("load_days"))
-        private fun loadedAtKey(source: SourceId) = longPreferencesKey(source.storageKey("loaded_at"))
         private val KEY_DUPLICATES = stringPreferencesKey("duplicate_choices")
         private val KEY_WINDOW = intPreferencesKey("window_days")
         private val KEY_MEASUREMENT_DAYS = intPreferencesKey("measurement_days")
+        private val KEY_RESULTS = stringPreferencesKey("source_results")
         private val KEY_REPORT = stringPreferencesKey("last_report")
         private val KEY_DEBUG = booleanPreferencesKey("debug_mode")
         private val KEY_CALORIES = booleanPreferencesKey("estimate_calories")

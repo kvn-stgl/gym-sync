@@ -76,9 +76,9 @@ import gdn.stieglitz.gymsync.ui.theme.spacing
 /** What the screens show about one service. */
 data class ServiceUi(
     val state: ServiceState = ServiceState.NOT_CONNECTED,
-    /** How the last sync went for it, null if it did not take part */
+    /** How the last sync that read it went for it */
     val report: SourceReport? = null,
-    /** When that was, or without a report when it last went well */
+    /** When that was */
     val syncedAtMs: Long? = null,
     /** Health Connect data types of this service that are not allowed */
     val permissionsMissing: Boolean = false,

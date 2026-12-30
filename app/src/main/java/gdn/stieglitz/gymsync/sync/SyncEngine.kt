@@ -655,7 +655,8 @@ class SyncEngine(
 
     /**
      * Body measurements since [from], or all of them, because they are few and far between. Older ones are
-     * neither loaded nor touched, but still deleted if they are gone from the service. Each one is stored
+     * not loaded, but those already stored get types that are allowed by now, are finished if a run was
+     * stopped halfway, and are deleted if they are gone from the service. Each one is stored
      * as soon as it is written, so nothing is lost if the run is stopped.
      */
     private suspend fun syncMeasurements(source: TrainingSource, session: SourceSession, force: Boolean, dryRun: Boolean, from: Instant?): SyncResult {
@@ -671,14 +672,19 @@ class SyncEngine(
         var locked = 0
         var failedInARow = 0
 
-        for (item in items.filter { from == null || it.time >= from }.sortedByDescending { it.time }) {
+        for (item in items.sortedByDescending { it.time }) {
             val key = source.id.ledgerKey(item.id)
             // The user has disconnected the service: nothing more is written, and nothing counts as deleted
             if (!dryRun && storage.token(source.id) == null) return SyncResult(0, 0, 0, 0, 0,
                 measurementsWritten = written, measurementsUnchanged = unchanged, measurementsSkipped = skipped, measurementsLocked = locked)
             val old = storage.syncState(source.id).measurements[item.id]
+            val stored = storage.ledger().measurements[key]
+            // Before the period: only what is stored counts, unless its records are half written
+            val before = from != null && item.time < from
+            if (before && (dryRun || old == null || (stored == null && old.signature != DELETING))) continue
+            val keep = before && old?.signature != DELETING
             // What is stored is enough, also to add a type that was not allowed so far
-            val known = storage.ledger().measurements[key]?.takeIf { !force && old?.signature == item.signature }
+            val known = stored?.takeIf { keep || (!force && old?.signature == item.signature) }
             if (!dryRun && known != null && old?.leftOut.orEmpty().none { canWrite(ExtraRecords.types.getValue(it)) }) { unchanged++; continue }
             val values = known ?: try {
                 session.measurement(item, zone, now).also { failedInARow = 0 }
@@ -723,7 +729,8 @@ class SyncEngine(
             storage.saveLedger(ledger.copy(measurements = ledger.measurements + (key to values.copy(
                 status = LedgerStatus.SYNCED, syncedAtMs = now, inHealthConnect = (refs + stuck).map { it.substringBefore(':') }.toSet()))))
             // Last: only now the measurement counts as done
-            remember(MeasurementState(item.signature, refs + stuck, notAllowed.map(ExtraRecords::name).toSet()))
+            // One that was kept as it is still counts as outdated for a longer period
+            remember(MeasurementState(if (keep) checkNotNull(old).signature else item.signature, refs + stuck, notAllowed.map(ExtraRecords::name).toSet()))
             written++
         }
         if (dryRun) return SyncResult(0, 0, 0, 0, 0, preview = Ledger(measurements = preview),
