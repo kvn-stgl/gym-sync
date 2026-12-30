@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -86,6 +87,10 @@ data class SourceReport(
     val detail: String? = null,
     val requests: Int = 0,
 )
+
+/** When each source was last read without an error, according to [reports], the oldest first. */
+internal fun loadedAt(reports: List<SyncReport>): Map<SourceId, Long> =
+    reports.flatMap { r -> r.sources.filter { it.outcome == SyncOutcome.SUCCESS }.map { it.source to r.finishedAtEpochMs } }.toMap()
 
 /** Light or dark appearance; SYSTEM follows the device setting. Stored by name. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -246,6 +251,13 @@ class AppStore(
     suspend fun cancelDisconnecting(source: SourceId) { ds.edit { it.remove(disconnectingKey(source)) } }
     suspend fun disconnecting(): Set<SourceId> = services.first().filterValues { it == ServiceState.DISCONNECTING }.keys
 
+    /** Every how many days the automatic sync reads vicoach; [LOAD_MANUALLY] = never, only when the user asks for it */
+    val vicoachLoadDays: Flow<Int> = ds.data.map { it[loadDaysKey(SourceId.VICOACH)] ?: DEFAULT_LOAD_DAYS }
+    suspend fun setVicoachLoadDays(days: Int) { ds.edit { it[loadDaysKey(SourceId.VICOACH)] = days } }
+
+    /** When a source was last read without an error. Not every sync reads every source, so the last report does not tell. */
+    val loadedAt: Flow<Map<SourceId, Long>> = ds.data.map { p -> SourceId.entries.mapNotNull { id -> p[loadedAtKey(id)]?.let { id to it } }.toMap() }
+
     suspend fun setWindowDays(days: Int) { ds.edit { it[KEY_WINDOW] = days } }
 
     override suspend fun syncState(source: SourceId): SyncState = ds.data.first()[stateKey(source)]
@@ -262,16 +274,27 @@ class AppStore(
         ds.edit { it[namesKey(source)] = LanistaApi.json.encodeToString(names) }
     }
 
-    suspend fun saveReport(report: SyncReport) { ds.edit { it[KEY_REPORT] = LanistaApi.json.encodeToString(report) } }
+    suspend fun saveReport(report: SyncReport) {
+        // The report before too: up to 0.4 the time was only in there
+        val before = lastReport.first()
+        ds.edit { p ->
+            loadedAt(listOfNotNull(before, report)).forEach { (source, at) -> p[loadedAtKey(source)] = at }
+            p[KEY_REPORT] = LanistaApi.json.encodeToString(report)
+        }
+    }
 
     companion object {
         const val DEFAULT_WINDOW_DAYS = 30
+        const val LOAD_MANUALLY = 0
+        const val DEFAULT_LOAD_DAYS = 1
         // Kept per source; for Lanista these are the names 0.1 used, so its data needs no migration
         private fun tokenKey(source: SourceId) = stringPreferencesKey(source.storageKey("token_enc"))
         private fun loginNeededKey(source: SourceId) = booleanPreferencesKey(source.storageKey("login_needed"))
         private fun disconnectingKey(source: SourceId) = booleanPreferencesKey(source.storageKey("disconnecting"))
         private fun stateKey(source: SourceId) = stringPreferencesKey(source.storageKey("sync_state"))
         private fun namesKey(source: SourceId) = stringPreferencesKey(source.storageKey("exercise_names"))
+        private fun loadDaysKey(source: SourceId) = intPreferencesKey(source.storageKey("load_days"))
+        private fun loadedAtKey(source: SourceId) = longPreferencesKey(source.storageKey("loaded_at"))
         private val KEY_DUPLICATES = stringPreferencesKey("duplicate_choices")
         private val KEY_WINDOW = intPreferencesKey("window_days")
         private val KEY_REPORT = stringPreferencesKey("last_report")

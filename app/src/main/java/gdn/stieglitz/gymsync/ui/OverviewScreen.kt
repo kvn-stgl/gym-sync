@@ -92,6 +92,7 @@ data class OverviewUi(
     val permissionsOk: Boolean,
     val report: SyncReport?,
     val running: Boolean,
+    /** null if there is none, or if it reads nothing but body measurements, which have an interval of their own */
     val nextAutoSyncMs: Long?,
     val ledger: Ledger,
     val windowDays: Int,
@@ -170,7 +171,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
     }
 
     OverviewContent(
-        OverviewUi(availability, permissionsOk, report, running, next, ledger, windowDays, tile, debugMode = debugMode,
+        OverviewUi(availability, permissionsOk, report, running, next.takeIf { services.connected().any { it.hasTrainings } }, ledger, windowDays, tile, debugMode = debugMode,
             services = services.mapValues { it.value.state }, duplicateChoices = choices, oldApp = oldApp, canSync = canSync),
         OverviewActions(
             onSync = { vm.syncNow() },

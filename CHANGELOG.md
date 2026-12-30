@@ -7,10 +7,12 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 ### Added
 
 - The Body tab loads the measurements again, with a button or by pulling down, and says when they were last checked or why that failed.
+- A setting for how often body measurements are loaded from vicoach: only manually, daily, weekly or every 2 weeks.
 
 ### Changed
 
 - A measurement has tabs instead of one long page: overview, body, metabolism and heart. The training zones are with the heart.
+- Body measurements are no longer loaded with every automatic sync, but once a day, unless you choose otherwise in the settings.
 - Values of a measurement say how they changed since the one before, and so does the weight in the list.
 - A measurement repeats less: the history comes right after the most important values, the comparison of the sides needs no list of its own, and values and notes no longer stand at every scale.
 

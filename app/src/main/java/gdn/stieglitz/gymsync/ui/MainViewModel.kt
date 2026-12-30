@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import gdn.stieglitz.gymsync.container
+import gdn.stieglitz.gymsync.data.AppStore
 import gdn.stieglitz.gymsync.data.Appearance
 import gdn.stieglitz.gymsync.data.DebugCategory
 import gdn.stieglitz.gymsync.data.DuplicateChoice
@@ -36,6 +37,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
 
     val windowDays = c.store.windowDays.stateIn(viewModelScope, SharingStarted.Eagerly, 30)
+    val vicoachLoadDays = c.store.vicoachLoadDays.stateIn(viewModelScope, SharingStarted.Eagerly, AppStore.DEFAULT_LOAD_DAYS)
     val lastReport = c.store.lastReport.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val debugMode = c.store.debugMode.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val estimateCalories = c.store.estimateCalories.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -99,10 +101,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (connected - SourcePermissions.blocked(connected, granted)).isNotEmpty()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** null until read */
-    val services: StateFlow<Map<SourceId, ServiceUi>?> = combine(c.store.services, c.store.lastReport, granted, _availability) { states, report, granted, availability ->
+    val services: StateFlow<Map<SourceId, ServiceUi>?> = combine(c.store.services, c.store.lastReport, c.store.loadedAt, granted, _availability) { states, report, loadedAt, granted, availability ->
         states.mapValues { (source, state) ->
             val own = report?.sources?.firstOrNull { it.source == source }
-            ServiceUi(state, own, own?.let { report.finishedAtEpochMs },
+            ServiceUi(state, own, own?.let { report.finishedAtEpochMs } ?: loadedAt[source],
                 permissionsMissing = availability == HealthConnectGateway.Availability.AVAILABLE && !granted.containsAll(SourcePermissions.requested(setOf(source))))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -186,6 +188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setWindow(days: Int) = viewModelScope.launch { c.store.setWindowDays(days) }
+    fun setVicoachLoadDays(days: Int) = viewModelScope.launch { c.store.setVicoachLoadDays(days) }
     fun setDebugMode(on: Boolean) = viewModelScope.launch { c.store.setDebugMode(on) }
     /** Ends the first-run guide; [startSync] runs the first sync right away. */
     fun finishOnboarding(startSync: Boolean) = viewModelScope.launch {

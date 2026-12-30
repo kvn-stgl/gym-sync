@@ -28,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import gdn.stieglitz.gymsync.data.loadedAt
 import org.junit.Test
 
 /** A second source whose workouts have their own IDs, several per day possible. */
@@ -253,6 +254,34 @@ class MultiSourceTest {
         assertEquals(all, all + vicoach)
         assertEquals(setOf(SourceId.VICOACH, SourceId.LANISTA), (vicoach + SyncRequest(true, setOf(SourceId.LANISTA))).only)
         listOf(plain, vicoach, all).forEach { assertEquals(it, SyncRequest.fromTags(it.tags() + "SyncWorker")) }
+    }
+
+    @Test fun `the automatic sync reads vicoach only when its interval is over`() {
+        val hour = 3_600_000L
+        val now = 1000 * hour
+        assertFalse("manually", isDue(0, null, now))
+        assertFalse("manually, however long ago", isDue(0, 1, now))
+        assertTrue("never loaded", isDue(1, null, now))
+        assertFalse(isDue(1, now - 18 * hour, now))
+        assertTrue("the run closest to a day", isDue(1, now - 22 * hour, now))
+        assertFalse(isDue(7, now - 6 * 24 * hour, now))
+        assertTrue(isDue(7, now - 7 * 24 * hour, now))
+        assertTrue("the clock was set back", isDue(28, now + hour, now))
+    }
+
+    @Test fun `the time of the last load outlives reports of runs without that source`() {
+        fun report(at: Long, vararg sources: Pair<SourceId, SyncOutcome>) = SyncReport(at, true, sources = sources.map { SourceReport(it.first, it.second) })
+        val both = report(1, SourceId.LANISTA to SyncOutcome.SUCCESS, SourceId.VICOACH to SyncOutcome.SUCCESS)
+        assertEquals(mapOf(SourceId.LANISTA to 2L, SourceId.VICOACH to 1L), loadedAt(listOf(both, report(2, SourceId.LANISTA to SyncOutcome.SUCCESS))))
+        assertEquals("a failure does not count", 1L, loadedAt(listOf(both, report(2, SourceId.VICOACH to SyncOutcome.NETWORK_ERROR)))[SourceId.VICOACH])
+    }
+
+    @Test fun `a source that is left out keeps what it has`() = runTest {
+        engine.run(30)
+        val before = storage.ledger
+        val run = engine.run(30, skip = setOf(SourceId.TECHNOGYM))
+        assertEquals(listOf(SourceId.LANISTA), run.sources.map { it.source })
+        assertEquals(before.days.filterValues { it.source == SourceId.TECHNOGYM }, storage.ledger.days.filterValues { it.source == SourceId.TECHNOGYM })
     }
 
     @Test fun `disconnecting can delete the records of one source only`() = runTest {

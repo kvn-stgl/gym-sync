@@ -88,7 +88,7 @@ Backups are turned off for the app, so none of this ends up in a cloud backup. *
 
 ## Network
 
-Gym Sync connects only to the services you connect: Lanista (`mobile.lanista-training.com`), Technogym (`core.mywellness.com`, `services.mywellness.com`) and vicoach (`vicoach.io`, `auth.vicoach.io`, `api.vicoach.io`, `result-api.vicoach.io`), over HTTPS. The automatic sync runs about every six hours, and only with a network connection.
+Gym Sync connects only to the services you connect: Lanista (`mobile.lanista-training.com`), Technogym (`core.mywellness.com`, `services.mywellness.com`) and vicoach (`vicoach.io`, `auth.vicoach.io`, `api.vicoach.io`, `result-api.vicoach.io`), over HTTPS. The automatic sync runs about every six hours, and only with a network connection. It contacts vicoach once a day, unless you choose a longer interval or only manual loading in the settings.
 
 ## Sharing
 

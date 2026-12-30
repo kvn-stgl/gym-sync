@@ -57,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gdn.stieglitz.gymsync.R
+import gdn.stieglitz.gymsync.data.AppStore
 import gdn.stieglitz.gymsync.data.Appearance
 import gdn.stieglitz.gymsync.data.ServiceState
 import gdn.stieglitz.gymsync.data.SourceId
@@ -82,6 +83,8 @@ data class SettingsUi(
     val dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     /** At least one service can be synced; [permissionsOk] is about all of them */
     val canSync: Boolean = permissionsOk,
+    /** Every how many days vicoach is read automatically, see [AppStore.vicoachLoadDays] */
+    val vicoachLoadDays: Int = AppStore.DEFAULT_LOAD_DAYS,
 )
 
 data class CaloriesUi(
@@ -93,6 +96,7 @@ data class CaloriesUi(
 
 class SettingsActions(
     val onWindow: (Int) -> Unit = {},
+    val onVicoachLoadDays: (Int) -> Unit = {},
     val onRewrite: () -> Unit = {},
     val onPreview: () -> Unit = {},
     val onOpenHealthConnect: () -> Unit = {},
@@ -106,6 +110,9 @@ class SettingsActions(
     val service: ServiceActions = ServiceActions(),
 )
 
+/** Choices for how often body measurements are loaded, in days. */
+private val LOAD_DAYS = listOf(AppStore.LOAD_MANUALLY to R.string.load_manual, 1 to R.string.load_daily, 7 to R.string.load_weekly, 14 to R.string.load_2_weeks)
+
 /** Taps on the version that switch on developer mode, as on Android itself. */
 private const val DEV_TAPS = 7
 
@@ -113,6 +120,7 @@ private const val DEV_TAPS = 7
 fun SettingsScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val windowDays by vm.windowDays.collectAsStateWithLifecycle()
+    val vicoachLoadDays by vm.vicoachLoadDays.collectAsStateWithLifecycle()
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
@@ -154,10 +162,11 @@ fun SettingsScreen(vm: MainViewModel) {
     SettingsContent(
         SettingsUi(
             services, windowDays, availability, permissionsOk, running, appearance, debugMode,
-            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync,
+            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync, vicoachLoadDays = vicoachLoadDays,
         ),
         SettingsActions(
             onWindow = vm::setWindow,
+            onVicoachLoadDays = vm::setVicoachLoadDays,
             onRewrite = { vm.syncNow(force = true) },
             onOpenHealthConnect = { ctx.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) },
             onGrantPermissions = { permissions.launch(SourcePermissions.requested(services.connected())) },
@@ -228,6 +237,16 @@ fun SettingsContent(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
                     }
                 }
                 Text(stringResource(R.string.older_days_untouched),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (SourceId.VICOACH in ui.services.connected()) Column(Modifier.padding(horizontal = spacing.lg, vertical = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(stringResource(R.string.load_hint, stringResource(R.string.service_vicoach)), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    LOAD_DAYS.forEach { (days, label) ->
+                        FilterChip(selected = ui.vicoachLoadDays == days, onClick = { actions.onVicoachLoadDays(days) }, label = { Text(stringResource(label)) })
+                    }
+                }
+                Text(stringResource(if (ui.vicoachLoadDays == AppStore.LOAD_MANUALLY) R.string.load_manual_sub else R.string.load_auto_sub),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SettingsRow(Icons.Filled.Search, stringResource(R.string.preview), stringResource(R.string.preview_sub),

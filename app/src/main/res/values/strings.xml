@@ -184,6 +184,13 @@
     <string name="period_hint">How far back to sync (automatically every 6 hours).</string>
     <string name="one_year">1 year</string>
     <string name="older_days_untouched">Older days in Health Connect stay untouched. Body measurements are always synced completely.</string>
+    <string name="load_hint">Load body measurements from %1$s</string>
+    <string name="load_manual">Manually</string>
+    <string name="load_daily">Daily</string>
+    <string name="load_weekly">Weekly</string>
+    <string name="load_2_weeks">Every 2 weeks</string>
+    <string name="load_manual_sub">Only when you start a sync yourself or load them again on the Body tab.</string>
+    <string name="load_auto_sub">Only new measurements are loaded, those already in the app are not loaded again. When you start a sync yourself, they are always checked.</string>
     <string name="hc_status">Status</string>
     <string name="hc_status_unavailable">Not available or update needed</string>
     <string name="hc_status_ready">Ready: the required permissions are granted</string>
@@ -278,7 +285,7 @@
     <string name="onboarding_hc_granted">Permissions granted</string>
     <string name="onboarding_ready_title">Ready to go</string>
     <string name="onboarding_ready_text">The first sync transfers your recent trainings. After that the app keeps Health Connect up to date on its own, about every six hours.</string>
-    <string name="onboarding_ready_text_body">The first sync transfers all your body measurements. After that the app keeps Health Connect up to date on its own, about every six hours.</string>
+    <string name="onboarding_ready_text_body">The first sync transfers all your body measurements. After that the app looks for new ones once a day. You can change how often in the settings.</string>
     <string name="onboarding_skip">Skip setup</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_first_sync">Start first sync</string>

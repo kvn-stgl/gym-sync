@@ -11,6 +11,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -102,6 +104,24 @@ class ServicesTest {
             compose.waitForIdle()
         }
         assertEquals(listOf(false), finished)
+    }
+
+    @Test
+    fun `how often vicoach is loaded can be chosen once it is connected`() {
+        var ui by androidx.compose.runtime.mutableStateOf(SettingsUi(
+            mapOf(SourceId.LANISTA to ServiceUi(ServiceState.CONNECTED), SourceId.VICOACH to ServiceUi()),
+            30, HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true, running = false,
+            appearance = gdn.stieglitz.gymsync.data.Appearance(), debugMode = false,
+            calories = CaloriesUi(false, granted = true, weight = WeightState.Unknown, cached = null), versionName = "1",
+        ))
+        compose.setContent { GymSyncTheme { SettingsContent(ui, SettingsActions(onVicoachLoadDays = { ui = ui.copy(vicoachLoadDays = it) })) } }
+        compose.onNodeWithText("Load body measurements from vicoach").assertDoesNotExist()
+        ui = ui.copy(services = ui.services + (SourceId.VICOACH to ServiceUi(ServiceState.CONNECTED)))
+        compose.onNodeWithText("Daily").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Weekly").performScrollTo().performClick()
+        assertEquals(7, ui.vicoachLoadDays)
+        compose.onNodeWithText("Manually").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Only when you start a sync yourself", substring = true).assertExists()
     }
 
     @Test

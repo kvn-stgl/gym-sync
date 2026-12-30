@@ -78,6 +78,7 @@ data class ServiceUi(
     val state: ServiceState = ServiceState.NOT_CONNECTED,
     /** How the last sync went for it, null if it did not take part */
     val report: SourceReport? = null,
+    /** When that was, or without a report when it last went well */
     val syncedAtMs: Long? = null,
     /** Health Connect data types of this service that are not allowed */
     val permissionsMissing: Boolean = false,
@@ -126,8 +127,8 @@ fun ServiceRow(source: SourceId, ui: ServiceUi, onClick: () -> Unit) {
         ServiceState.DISCONNECTING -> stringResource(R.string.service_disconnecting)
         ServiceState.CONNECTED -> when {
             ui.permissionsMissing -> stringResource(R.string.service_permissions_missing)
-            ui.report == null || ui.syncedAtMs == null -> stringResource(R.string.service_connected)
-            ui.report.outcome == SyncOutcome.SUCCESS -> stringResource(R.string.service_synced, Fmt.dateTime(ui.syncedAtMs))
+            ui.syncedAtMs == null -> stringResource(R.string.service_connected)
+            ui.report == null || ui.report.outcome == SyncOutcome.SUCCESS -> stringResource(R.string.service_synced, Fmt.dateTime(ui.syncedAtMs))
             else -> stringResource(R.string.service_failed, Fmt.dateTime(ui.syncedAtMs))
         }
     }
