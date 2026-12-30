@@ -4,6 +4,8 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
 ### Added
 
 - The body water of a measurement has its own value, change and rating, above how it is spread inside and outside the cells. The next sync loads stored measurements again once for this.
@@ -113,7 +115,8 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 ### Changed
 
 
-[Unreleased]: https://github.com/kvn-stgl/gym-sync/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/kvn-stgl/gym-sync/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/kvn-stgl/gym-sync/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kvn-stgl/gym-sync/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kvn-stgl/gym-sync/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kvn-stgl/gym-sync/compare/v0.2.0...v0.3.0
