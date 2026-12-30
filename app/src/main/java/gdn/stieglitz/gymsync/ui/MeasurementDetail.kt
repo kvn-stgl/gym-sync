@@ -95,7 +95,8 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
     key(m.ledgerId) {
         val sections = listOfNotNull(
             Section(R.string.section_overview) { Overview(m, previous, all, service, now) },
-            if (m.muscle != null || m.muscleParts.isNotEmpty() || m.composition.isNotEmpty() || m.fatMass != null || m.fatParts.isNotEmpty() || m.visceralFat != null)
+            // The total muscle mass alone is on the overview
+            if (m.muscle?.rating != null || m.muscleParts.isNotEmpty() || m.composition.isNotEmpty() || m.fatMass != null || m.fatParts.isNotEmpty() || m.visceralFat != null)
                 Section(R.string.section_body, listOfNotNull(m.muscle?.rating, m.fatMass?.rating, m.visceralFat?.rating),
                     // The scale of the regions belongs to the figure: it is rated too, but a tap on it does nothing
                     otherRating = m.muscleParts.values.any { it.rating != null }) { BodySection(m, previous, service) } else null,
@@ -105,16 +106,19 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 Section(R.string.section_heart, listOfNotNull(m.heartRating.takeIf { m.heartRate != null }, m.hrvRating.takeIf { m.hrvMs != null })) { HeartSection(m, previous, service, now) } else null,
         )
         val pager = rememberPagerState { sections.size }
+        // While a measurement is loaded again a tab can vanish; the pager notices only after the tabs are drawn
+        val open = pager.currentPage.coerceAtMost(sections.lastIndex)
         val scope = rememberCoroutineScope()
         Column(modifier.fillMaxSize()) {
             // As wide as their names, so nothing is cut off with large type: then the row scrolls
-            if (sections.size > 1) PrimaryScrollableTabRow(pager.currentPage, edgePadding = spacing.sm, minTabWidth = 72.dp) {
+            if (sections.size > 1) PrimaryScrollableTabRow(open, edgePadding = spacing.sm, minTabWidth = 72.dp) {
                 sections.forEachIndexed { i, section ->
-                    Tab(i == pager.currentPage, onClick = { scope.launch { pager.animateScrollToPage(i) } }, text = { Text(stringResource(section.title), maxLines = 1) },
+                    Tab(i == open, onClick = { scope.launch { pager.animateScrollToPage(i) } }, text = { Text(stringResource(section.title), maxLines = 1) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            HorizontalPager(pager, Modifier.weight(1f)) { page ->
+            // The key keeps the open tab open when one before it comes or goes
+            HorizontalPager(pager, Modifier.weight(1f), key = { sections[it].title }) { page ->
                 val section = sections[page]
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = spacing.lg, vertical = spacing.md),

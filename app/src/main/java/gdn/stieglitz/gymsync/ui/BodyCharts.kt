@@ -630,13 +630,16 @@ private fun HistoryPlot(value: HistoryValue, points: List<LedgerMeasurement>, cu
     val values = remember(points) { points.map { checkNotNull(value.of(it)) } }
     val times = remember(points) { points.map { it.instant.toEpochMilli() } }
     val axis = remember(points) { ChartAxis.of(values, fromZero = false, minStep = 0.1) }
-    var selected by remember(points) { mutableStateOf(points.indexOfFirst { it.ledgerId == currentId }.takeIf { it >= 0 } ?: points.lastIndex) }
+    // Both outlive a visit to another tab
+    var chosen by rememberSaveable(points) { mutableStateOf(currentId) }
+    var drawn by rememberSaveable(points) { mutableStateOf(false) }
+    val selected = points.indexOfFirst { it.ledgerId == chosen }.takeIf { it >= 0 } ?: points.lastIndex
     fun text(i: Int) = "${Fmt.date(points[i].time)}: ${Fmt.num1(values[i])} ${value.unit}"
 
     Text(text(selected), style = MaterialTheme.typography.titleSmall)
     val description = stringResource(R.string.history_description, stringResource(value.label), points.indices.joinToString("; ", transform = ::text))
-    val reveal = remember(points) { Animatable(0f) }
-    LaunchedEffect(points) { reveal.animateTo(1f, Motion.reveal()) }
+    val reveal = remember(points) { Animatable(if (drawn) 1f else 0f) }
+    LaunchedEffect(points) { drawn = true; reveal.animateTo(1f, Motion.reveal()) }
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant)
     val yLabels = remember(axis, style) { axis.ticks.map { it to measurer.measure(Fmt.num1(it), style) } }
@@ -648,12 +651,12 @@ private fun HistoryPlot(value: HistoryValue, points: List<LedgerMeasurement>, cu
         Modifier.fillMaxWidth().height(200.dp).testTag("history").semantics { contentDescription = description }
             .pointerInput(points, gutter) {
                 val plot = Plot(gutter + 8.dp.toPx() + DOT.toPx(), size.width - DOT.toPx(), times)
-                detectTapGestures { selected = plot.nearest(it.x) }
+                detectTapGestures { chosen = points[plot.nearest(it.x)].ledgerId }
             }
             // Only sideways, so the page still scrolls from here
             .pointerInput(points, gutter) {
                 val plot = Plot(gutter + 8.dp.toPx() + DOT.toPx(), size.width - DOT.toPx(), times)
-                detectHorizontalDragGestures { change, _ -> change.consume(); selected = plot.nearest(change.position.x) }
+                detectHorizontalDragGestures { change, _ -> change.consume(); chosen = points[plot.nearest(change.position.x)].ledgerId }
             },
     ) {
         val edge = gutter + 8.dp.toPx()

@@ -399,6 +399,42 @@ class BodyTest {
     }
 
     @Test
+    fun `the open tab stays when a new load adds or removes one before it`() {
+        val less = m.copy(waterInCellsKg = null, waterOutsideCellsKg = null, waterBalance = null, cellFitness = null, oxygenPercent = null)
+        var shown by mutableStateOf(m)
+        compose.setContent { GymSyncTheme { MeasurementContent(shown, BodySamples.all, now = soon) } }
+        tab("Heart")
+        for (next in listOf(less, m)) {
+            shown = next
+            compose.waitForIdle()
+            assertEquals(if (next == m) 4 else 3, tabs().size)
+            assertEquals(setOf("Heart"), tabs().filterValues { it }.keys)
+            compose.onNodeWithText("Heart rate variability").assertExists()
+        }
+        // The open one itself is gone
+        shown = m.copy(heartRate = null, hrvMs = null, trainingZones = null)
+        compose.waitForIdle()
+        assertEquals(setOf("Metabolism"), tabs().filterValues { it }.keys)
+    }
+
+    @Test
+    fun `the point chosen in the history outlives a visit to another tab`() {
+        show()
+        compose.onNodeWithTag("history").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.15f, height / 2f)) }
+        compose.onNodeWithText("Jul 17, 2023: 84 kg").assertExists()
+        tab("Heart"); tab("Overview")
+        compose.onNodeWithText("Jul 17, 2023: 84 kg").assertExists()
+    }
+
+    @Test
+    fun `the total muscle mass alone is on the overview, not in an empty tab`() {
+        val bare = LedgerMeasurement("x", m.source, m.time, weightKg = 80.0, muscle = m.muscle?.copy(rating = null))
+        show(bare, listOf(bare))
+        assertEquals(emptyMap<String, Boolean>(), tabs())
+        compose.onNodeWithText("36.4 kg").assertExists()
+    }
+
+    @Test
     fun `what was not measured has no tab`() {
         val bare = LedgerMeasurement("x", m.source, m.time, weightKg = 80.0)
         show(bare, listOf(bare))
