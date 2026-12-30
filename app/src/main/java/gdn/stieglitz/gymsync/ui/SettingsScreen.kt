@@ -85,6 +85,8 @@ data class SettingsUi(
     val canSync: Boolean = permissionsOk,
     /** Every how many days vicoach is read automatically, see [AppStore.vicoachLoadDays] */
     val vicoachLoadDays: Int = AppStore.DEFAULT_LOAD_DAYS,
+    /** How many days back body measurements are read, see [AppStore.measurementDays] */
+    val measurementDays: Int = AppStore.ALL_MEASUREMENTS,
 )
 
 data class CaloriesUi(
@@ -97,6 +99,7 @@ data class CaloriesUi(
 class SettingsActions(
     val onWindow: (Int) -> Unit = {},
     val onVicoachLoadDays: (Int) -> Unit = {},
+    val onMeasurementDays: (Int) -> Unit = {},
     val onRewrite: () -> Unit = {},
     val onPreview: () -> Unit = {},
     val onOpenHealthConnect: () -> Unit = {},
@@ -113,6 +116,9 @@ class SettingsActions(
 /** Choices for how often body measurements are loaded, in days. */
 private val LOAD_DAYS = listOf(AppStore.LOAD_MANUALLY to R.string.load_manual, 1 to R.string.load_daily, 7 to R.string.load_weekly, 14 to R.string.load_2_weeks)
 
+/** Choices for how far back body measurements are loaded, in days. Years, because long gaps between two are common. */
+private val MEASUREMENT_DAYS = listOf(365 to R.string.one_year, 2 * 365 to R.string.two_years, 5 * 365 to R.string.five_years, AppStore.ALL_MEASUREMENTS to R.string.all_measurements)
+
 /** Taps on the version that switch on developer mode, as on Android itself. */
 private const val DEV_TAPS = 7
 
@@ -121,6 +127,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val windowDays by vm.windowDays.collectAsStateWithLifecycle()
     val vicoachLoadDays by vm.vicoachLoadDays.collectAsStateWithLifecycle()
+    val measurementDays by vm.measurementDays.collectAsStateWithLifecycle()
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
@@ -162,11 +169,12 @@ fun SettingsScreen(vm: MainViewModel) {
     SettingsContent(
         SettingsUi(
             services, windowDays, availability, permissionsOk, running, appearance, debugMode,
-            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync, vicoachLoadDays = vicoachLoadDays,
+            CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync, vicoachLoadDays = vicoachLoadDays, measurementDays = measurementDays,
         ),
         SettingsActions(
             onWindow = vm::setWindow,
             onVicoachLoadDays = vm::setVicoachLoadDays,
+            onMeasurementDays = vm::setMeasurementDays,
             onRewrite = { vm.syncNow(force = true) },
             onOpenHealthConnect = { ctx.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) },
             onGrantPermissions = { permissions.launch(SourcePermissions.requested(services.connected())) },
@@ -247,6 +255,14 @@ fun SettingsContent(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
                     }
                 }
                 Text(stringResource(if (ui.vicoachLoadDays == AppStore.LOAD_MANUALLY) R.string.load_manual_sub else R.string.load_auto_sub),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.measurement_period_hint), Modifier.padding(top = spacing.sm), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    MEASUREMENT_DAYS.forEach { (days, label) ->
+                        FilterChip(selected = ui.measurementDays == days, onClick = { actions.onMeasurementDays(days) }, label = { Text(stringResource(label)) })
+                    }
+                }
+                Text(stringResource(R.string.older_measurements_untouched),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SettingsRow(Icons.Filled.Search, stringResource(R.string.preview), stringResource(R.string.preview_sub),

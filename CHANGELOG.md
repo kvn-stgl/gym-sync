@@ -8,6 +8,7 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 - The Body tab loads the measurements again, with a button or by pulling down, and says when they were last checked or why that failed.
 - A setting for how often body measurements are loaded from vicoach: only manually, daily, weekly or every 2 weeks.
+- A setting for how far back body measurements are loaded: 1, 2 or 5 years, or all of them as before.
 
 ### Changed
 

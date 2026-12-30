@@ -38,6 +38,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val windowDays = c.store.windowDays.stateIn(viewModelScope, SharingStarted.Eagerly, 30)
     val vicoachLoadDays = c.store.vicoachLoadDays.stateIn(viewModelScope, SharingStarted.Eagerly, AppStore.DEFAULT_LOAD_DAYS)
+    val measurementDays = c.store.measurementDays.stateIn(viewModelScope, SharingStarted.Eagerly, AppStore.ALL_MEASUREMENTS)
     val lastReport = c.store.lastReport.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val debugMode = c.store.debugMode.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val estimateCalories = c.store.estimateCalories.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -189,6 +190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setWindow(days: Int) = viewModelScope.launch { c.store.setWindowDays(days) }
     fun setVicoachLoadDays(days: Int) = viewModelScope.launch { c.store.setVicoachLoadDays(days) }
+    fun setMeasurementDays(days: Int) = viewModelScope.launch { c.store.setMeasurementDays(days) }
     fun setDebugMode(on: Boolean) = viewModelScope.launch { c.store.setDebugMode(on) }
     /** Ends the first-run guide; [startSync] runs the first sync right away. */
     fun finishOnboarding(startSync: Boolean) = viewModelScope.launch {
@@ -225,7 +227,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun syncNow(force: Boolean = false) = SyncScheduler.syncNow(getApplication(), force)
 
-    /** Loads every body measurement again, also those that are already stored. Trainings are only synced as usual. */
+    /** Loads every body measurement of the chosen period again, also those that are already stored. Trainings are only synced as usual. */
     fun reloadMeasurements() = SyncScheduler.syncNow(getApplication(), force = true, only = SourceId.VICOACH)
 
     /** Reads the services and shows what would be written. Writes nothing to Health Connect. */
@@ -233,7 +235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _preview.value = PreviewState.Loading
         viewModelScope.launch {
             _preview.value = try {
-                val r = c.engine().run(windowDays.value, dryRun = true, calories = calorieMode())
+                val r = c.engine().run(windowDays.value, dryRun = true, calories = calorieMode(), measurementDays = measurementDays.value)
                 // Show what is there; an error only counts if no source could be read
                 r.total?.let { PreviewState.Ready(it.preview ?: Ledger(), it.requests) } ?: r.sources.first { it.error != null }.let { PreviewState.Error(checkNotNull(it.error), it.source) }
             } catch (e: Exception) {

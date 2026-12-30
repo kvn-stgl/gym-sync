@@ -128,7 +128,7 @@ Implemented in `sync/VicoachMapper.kt` (answer to measurement) and `sync/BodyRec
 | heart rate of the ECG | `HeartRateRecord` with one sample | `vicoach-heartrate-<ID>` |
 | oxygen saturation | `OxygenSaturationRecord` | `vicoach-spo2-<ID>` |
 
-- **All measurements, whatever their age.** The sync period in the settings is only for trainings, because years can lie between two measurements.
+- **All measurements by default, whatever their age.** They have a period of their own in the settings (1, 2 or 5 years, or all), because years can lie between two measurements. Older ones are not loaded; those already written stay until they are deleted at vicoach.
 - **Time:** the time of the measurement. vicoach names no time zone, so the app uses the one of the phone (assumption).
 - **Units:** a value in another unit than expected is left out, as is one that is missing, implausible or outside the limits of Health Connect. Nothing is ever written as 0.
 - **Permissions:** every type is optional. Without write permission a value is only shown in the app, and added once the permission is there.

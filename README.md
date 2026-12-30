@@ -37,7 +37,7 @@ Three services, each optional. Connect only those you use:
 | **vicoach** (cardioscan mescan) | body measurements | weight, body fat, body water, lean body mass, heart rate, heart rate variability, oxygen saturation |
 
 - **Body measurements** (vicoach): the app shows every measurement in detail, also the values Health Connect has no place for: muscles by region, composition, fat mass, visceral fat, water distribution, cell fitness, biological age and training zones. With them come the change since the measurement before, the history, and the ratings and recommendations of vicoach, which are not a medical finding.
-- **All measurements, whatever their age:** the sync period is only for trainings. Pulling down or the button on the Body tab loads them right away.
+- **A period of their own for measurements:** all of them by default, or those of the last 1, 2 or 5 years. Pulling down or the button on the Body tab loads them right away.
 - **No duplicates:** a training that both Lanista and Technogym have is transferred once, from Technogym unless you choose otherwise for that training.
 - **Automatic sync** every 6 hours, only with a network connection, plus a "Sync now" button. vicoach is read automatically once a day; in the settings you can choose a longer interval or only manual loading.
 - **Strength** (Lanista, Technogym) as exercise sessions in Health Connect (from Lanista one per training day): strength training with one segment per set (exercise type, repetitions), distances, body weight. Whatever Health Connect cannot represent (e.g. the load per set in kg) goes into the session notes as text.
@@ -79,7 +79,7 @@ Android Studio creates `local.properties` with `sdk.dir=...`. Without Android St
 1. The setup guide asks for each service (Lanista, Technogym, vicoach) whether you want to connect it. The Lanista studio ID is only needed for some studios (e.g. `95`). Services can be connected and disconnected later under "Settings".
 2. Grant the Health Connect permissions. For trainings the app needs write access for exercise and distance; optional are body weight for Lanista, and for Technogym heart rate, power, speed, steps, ascent, floors and calories. For vicoach every type is optional: weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation. It reads only body weight, for the overview tile and the optional calorie estimate.
 3. Optionally load the preview in the settings, then sync.
-4. Choose the period under "Settings" (7, 30 or 90 days, or 1 year). Older days in Health Connect stay untouched. Body measurements are always transferred, whatever their age.
+4. Choose the period under "Settings" (7, 30 or 90 days, or 1 year). Older days in Health Connect stay untouched. Body measurements have a period of their own: all of them, unless you choose 1, 2 or 5 years.
 
 ## Moving from Lanista Sync
 

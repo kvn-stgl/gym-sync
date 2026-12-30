@@ -331,6 +331,31 @@ class VicoachTest {
         assertEquals(2, state.size)
     }
 
+    @Test fun `measurements before the chosen period are not loaded, and come with a longer one`() = runTest {
+        suspend fun sync(days: Int, force: Boolean = false) = engine.run(30, force, measurementDays = days).also { r -> r.error?.let { throw it } }.total!!
+        assertEquals(1, sync(365).measurementsWritten)
+        assertEquals(setOf("scan-new"), state.keys)
+        assertEquals("the preview shows the same", 1, engine.run(30, dryRun = true, measurementDays = 365).total!!.preview!!.measurements.size)
+        assertEquals(1, sync(0).measurementsWritten)
+        assertEquals(setOf("scan-new", "scan-old"), state.keys)
+    }
+
+    @Test fun `a shorter period leaves older measurements alone, but one deleted at vicoach still goes`() = runTest {
+        sync()
+        val written = health.upserted.size
+        val results = server.count("/measurement/mescan/result")
+        val r = engine.run(30, force = true, measurementDays = 365).total!!
+        assertEquals(1, r.measurementsWritten)
+        assertEquals(0, r.measurementsDeleted)
+        assertEquals("only the new one is read again", results + 1, server.count("/measurement/mescan/result"))
+        assertTrue(health.upserted.drop(written).none { it.metadata.clientRecordId!!.endsWith("-scan-old") })
+        assertEquals(2, storage.ledger.measurements.size)
+        assertTrue(health.deleted.isEmpty())
+        server.scans.remove("scan-old")
+        assertEquals(1, engine.run(30, measurementDays = 365).total!!.measurementsDeleted)
+        assertEquals(setOf("VICOACH/scan-new"), storage.ledger.measurements.keys)
+    }
+
     @Test fun `a measurement deleted at vicoach is removed`() = runTest {
         sync()
         server.scans.remove("scan-old")

@@ -255,6 +255,10 @@ class AppStore(
     val vicoachLoadDays: Flow<Int> = ds.data.map { it[loadDaysKey(SourceId.VICOACH)] ?: DEFAULT_LOAD_DAYS }
     suspend fun setVicoachLoadDays(days: Int) { ds.edit { it[loadDaysKey(SourceId.VICOACH)] = days } }
 
+    /** How many days back body measurements are read; [ALL_MEASUREMENTS] = however old */
+    val measurementDays: Flow<Int> = ds.data.map { it[KEY_MEASUREMENT_DAYS] ?: ALL_MEASUREMENTS }
+    suspend fun setMeasurementDays(days: Int) { ds.edit { it[KEY_MEASUREMENT_DAYS] = days } }
+
     /** When a source was last read without an error. Not every sync reads every source, so the last report does not tell. */
     val loadedAt: Flow<Map<SourceId, Long>> = ds.data.map { p -> SourceId.entries.mapNotNull { id -> p[loadedAtKey(id)]?.let { id to it } }.toMap() }
 
@@ -286,6 +290,7 @@ class AppStore(
     companion object {
         const val DEFAULT_WINDOW_DAYS = 30
         const val LOAD_MANUALLY = 0
+        const val ALL_MEASUREMENTS = 0
         const val DEFAULT_LOAD_DAYS = 1
         // Kept per source; for Lanista these are the names 0.1 used, so its data needs no migration
         private fun tokenKey(source: SourceId) = stringPreferencesKey(source.storageKey("token_enc"))
@@ -297,6 +302,7 @@ class AppStore(
         private fun loadedAtKey(source: SourceId) = longPreferencesKey(source.storageKey("loaded_at"))
         private val KEY_DUPLICATES = stringPreferencesKey("duplicate_choices")
         private val KEY_WINDOW = intPreferencesKey("window_days")
+        private val KEY_MEASUREMENT_DAYS = intPreferencesKey("measurement_days")
         private val KEY_REPORT = stringPreferencesKey("last_report")
         private val KEY_DEBUG = booleanPreferencesKey("debug_mode")
         private val KEY_CALORIES = booleanPreferencesKey("estimate_calories")
