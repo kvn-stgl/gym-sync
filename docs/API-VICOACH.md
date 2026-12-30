@@ -15,7 +15,7 @@ Legend: **[L]** seen live, **[D]** derived from the behaviour of the official ap
 - [D] The official app always sends `client-type: vicoach-app` and `client-version`. [L] The result works without them; the other calls were only checked with them, so the app sends both.
 - [L] Answers of the data hosts are wrapped: `{version, docs, environment, timestamp, error, errorDetails, payload, meta}`. `timestamp` is the time of the server, not of the measurement. `errorDetails` can be missing or `null`.
 - [L] **HTTP 200 does not mean success.** An answer only counts if the status is 2xx, `error` is not `true` and `payload` is there (except for `/me`).
-- Limits on the number of requests are not known. The app pauses half a second between requests and fetches a result only once.
+- Limits on the number of requests are not known. The app pauses half a second between requests and fetches a result only once, unless the user asks to load the measurements again.
 
 ## Login and session
 

@@ -12,7 +12,9 @@ import gdn.stieglitz.gymsync.data.LedgerSegment
 import gdn.stieglitz.gymsync.data.LedgerSession
 import gdn.stieglitz.gymsync.data.LedgerStatus
 import gdn.stieglitz.gymsync.data.SourceId
+import gdn.stieglitz.gymsync.data.SourceReport
 import gdn.stieglitz.gymsync.data.SyncOutcome
+import gdn.stieglitz.gymsync.data.SyncReport
 import gdn.stieglitz.gymsync.data.SyncState
 import gdn.stieglitz.gymsync.data.WeightReading
 import java.io.IOException
@@ -221,6 +223,36 @@ class MultiSourceTest {
         engine.run(30)
         val r = engine.run(30, force = true, forceOnly = setOf(SourceId.TECHNOGYM))
         assertEquals(listOf(0, 2), r.sources.map { it.result!!.daysWritten })
+    }
+
+    @Test fun `a retry forces only what was asked for and failed`() {
+        val vicoach = setOf(SourceId.VICOACH)
+        assertEquals(vicoach, forceOnly(vicoach, null))
+        assertEquals(emptySet<SourceId>(), forceOnly(vicoach, setOf(SourceId.LANISTA)))
+        assertEquals(setOf(SourceId.LANISTA), forceOnly(null, setOf(SourceId.LANISTA)))
+        assertEquals(null, forceOnly(null, null))
+    }
+
+    @Test fun `only a report of the same request says what is already done`() {
+        fun report(vararg sources: SourceReport) = SyncReport(1, false, SyncOutcome.NETWORK_ERROR, sources = sources.toList(), workId = "a")
+        val vicoach = SourceReport(SourceId.VICOACH, SyncOutcome.SUCCESS)
+        val lanista = SourceReport(SourceId.LANISTA, SyncOutcome.NETWORK_ERROR)
+        assertEquals(setOf(SourceId.LANISTA), failedSources(report(vicoach, lanista), "a"))
+        assertEquals("another run", null, failedSources(report(vicoach, lanista), "b"))
+        assertEquals("failed before any source", null, failedSources(report(), "a"))
+        assertEquals(null, failedSources(null, "a"))
+    }
+
+    @Test fun `a sync that replaces a waiting one does what both were asked for`() {
+        val plain = SyncRequest()
+        val vicoach = SyncRequest(true, setOf(SourceId.VICOACH))
+        val all = SyncRequest(true)
+        assertEquals(vicoach, plain + vicoach)
+        assertEquals(vicoach, vicoach + plain)
+        assertEquals(all, vicoach + all)
+        assertEquals(all, all + vicoach)
+        assertEquals(setOf(SourceId.VICOACH, SourceId.LANISTA), (vicoach + SyncRequest(true, setOf(SourceId.LANISTA))).only)
+        listOf(plain, vicoach, all).forEach { assertEquals(it, SyncRequest.fromTags(it.tags() + "SyncWorker")) }
     }
 
     @Test fun `disconnecting can delete the records of one source only`() = runTest {

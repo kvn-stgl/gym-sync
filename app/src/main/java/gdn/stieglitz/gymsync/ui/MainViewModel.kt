@@ -69,6 +69,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val syncRunning: StateFlow<Boolean> = SyncScheduler.nowState(app)
         .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Asked for but not started: there is no connection, or a failed run waits for its next try */
+    val syncWaiting: StateFlow<Boolean> = SyncScheduler.nowState(app)
+        .map { infos -> infos.any { it.state == WorkInfo.State.ENQUEUED } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Waiting for its next try, and [lastReport] tells how the last one went */
+    val syncRetrying: StateFlow<Boolean> = combine(SyncScheduler.nowState(app), c.store.lastReport) { infos, report ->
+        report?.workId != null && infos.any { it.state == WorkInfo.State.ENQUEUED && it.id.toString() == report.workId }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val nextAutoSyncMs: StateFlow<Long?> = SyncScheduler.periodicState(app)
         .map { infos -> infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }?.nextScheduleTimeMillis }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -213,6 +221,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else CalorieMode.On((weight.value as? WeightState.Found)?.reading ?: cachedWeight.value)
 
     fun syncNow(force: Boolean = false) = SyncScheduler.syncNow(getApplication(), force)
+
+    /** Loads every body measurement again, also those that are already stored. Trainings are only synced as usual. */
+    fun reloadMeasurements() = SyncScheduler.syncNow(getApplication(), force = true, only = SourceId.VICOACH)
 
     /** Reads the services and shows what would be written. Writes nothing to Health Connect. */
     fun runPreview() {

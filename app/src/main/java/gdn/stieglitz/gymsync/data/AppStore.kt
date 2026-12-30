@@ -73,6 +73,8 @@ data class SyncReport(
     val requests: Int = 0,
     /** One entry per source that took part; empty if the run ended before reading any, or for reports from 0.1 */
     val sources: List<SourceReport> = emptyList(),
+    /** ID of the WorkManager request this run belongs to; its retries keep it */
+    val workId: String? = null,
 )
 
 /** How the run went for one source; [SyncReport] itself holds the totals and the first error. */

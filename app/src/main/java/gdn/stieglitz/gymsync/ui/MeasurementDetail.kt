@@ -28,7 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -95,11 +99,40 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 R.string.section_metabolism to { MetabolismSection(m, service) } else null,
             if (m.heartRate != null || m.hrvMs != null) R.string.section_heart to { HeartCard(m, service) } else null,
         )
+        // The section below the marks; none once the page is past the last one
+        val line = with(LocalDensity.current) { 120.dp.roundToPx() }
+        val names = sections.map { it.first }
+        // The mark tapped last, and where the page came to rest (null: still on the way). It counts until the page
+        // moves again: the sections near the end do not get up to the marks
+        var jump by remember { mutableStateOf<Pair<Int, Int?>?>(null) }
+        val current by remember(names, line) {
+            derivedStateOf {
+                val y = scroll.value + line
+                val tapped = jump?.takeIf { (_, rest) -> rest == null || rest == scroll.value }?.first
+                when {
+                    tapped != null -> tapped
+                    (starts[R.string.history_title] ?: Int.MAX_VALUE) <= y -> null
+                    // A short last section never gets up to the marks
+                    scroll.value > 0 && !scroll.canScrollForward && (starts[names.lastOrNull()] ?: 0) >= scroll.value -> names.last()
+                    else -> names.lastOrNull { (starts[it] ?: Int.MAX_VALUE) <= y } ?: names.firstOrNull()
+                }
+            }
+        }
         Column(modifier.fillMaxSize()) {
             // Stays while the page scrolls. With one section there is nowhere to jump to
             if (sections.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = spacing.lg), Arrangement.spacedBy(spacing.sm)) {
-                sections.forEach { (name, _) ->
-                    AssistChip(onClick = { starts[name]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }, label = { Text(stringResource(name)) })
+                names.forEach { name ->
+                    val selected = name == current
+                    val visible = remember { BringIntoViewRequester() }
+                    // With large type the marks do not all fit
+                    LaunchedEffect(selected) { if (selected) visible.bringIntoView() }
+                    FilterChip(selected, onClick = { starts[name]?.let { y -> scope.launch {
+                        val mine = Pair<Int, Int?>(name, null)
+                        jump = mine
+                        // Another tap may have taken over meanwhile
+                        try { scroll.animateScrollTo(y) } finally { if (jump === mine) jump = name to scroll.value }
+                    } } }, label = { Text(stringResource(name)) },
+                        modifier = Modifier.bringIntoViewRequester(visible))
                 }
             }
             Column(
@@ -110,7 +143,9 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
                 sections.forEach { (name, content) ->
                     Column(Modifier.onPlaced { starts[name] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg), content = content)
                 }
-                if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
+                Column(Modifier.onPlaced { starts[R.string.history_title] = it.positionInParent().y.roundToInt() }) {
+                    if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
+                }
                 Estimates(m, service, now)
                 Text(
                     if (m.inHealthConnect.isEmpty()) stringResource(R.string.body_not_in_hc) else stringResource(R.string.body_in_hc, typeNames(m.inHealthConnect)),
