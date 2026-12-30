@@ -316,6 +316,7 @@ internal fun SegmentBar(
     onSelect: (Int?) -> Unit,
 ) {
     val frame = MaterialTheme.colorScheme.onSurface
+    val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val marked by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
     val groupGap = with(LocalDensity.current) { if (splitAt != null) GROUP_GAP.toPx() else 0f }
@@ -371,7 +372,7 @@ internal fun SegmentBar(
         texts.forEachIndexed { i, options ->
             val part = rect(segments[i], i, 0f)
             options.firstOrNull { it.size.width <= part.width - 3.dp.toPx() && it.size.height <= part.height }?.let {
-                drawText(it, onDataColor(segments[i].color), Offset(part.center.x - it.size.width / 2, part.center.y - it.size.height / 2))
+                drawText(it, onDataColor(segments[i].color, surface), Offset(part.center.x - it.size.width / 2, part.center.y - it.size.height / 2))
             }
         }
         overlay()

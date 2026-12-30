@@ -497,7 +497,7 @@
     <string name="water_balance">Wasserbalance</string>
 
     <!-- Body measurements: heart -->
-    <string name="heart_title">Herz</string>
+    <string name="section_overview">Überblick</string>
     <string name="section_body">Körper</string>
     <string name="section_metabolism">Stoffwechsel</string>
     <string name="section_heart">Herz</string>
@@ -527,7 +527,6 @@
     <string name="zone_peak">Spitze</string>
     <string name="zone_range">%1$s bis %2$s S/min</string>
     <string name="zone_not_recommended">Von %1$s nicht empfohlen</string>
-    <string name="bpm">%1$s S/min</string>
     <string name="advice_title">Empfehlungen</string>
     <string name="advice_note">Automatisch erstellte Texte von %1$s zur Messung vom %2$s. Sie können veraltet sein und ersetzen keine ärztliche Beratung.</string>
     <plurals name="old_months">

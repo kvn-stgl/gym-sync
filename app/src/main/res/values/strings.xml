@@ -502,7 +502,7 @@
     <string name="water_balance">Water balance</string>
 
     <!-- Body measurements: heart -->
-    <string name="heart_title">Heart</string>
+    <string name="section_overview">Overview</string>
     <string name="section_body">Body</string>
     <string name="section_metabolism">Metabolism</string>
     <string name="section_heart">Heart</string>
@@ -532,7 +532,6 @@
     <string name="zone_peak">Peak</string>
     <string name="zone_range">%1$s to %2$s bpm</string>
     <string name="zone_not_recommended">Not recommended by %1$s</string>
-    <string name="bpm">%1$s bpm</string>
     <string name="advice_title">Recommendations</string>
     <string name="advice_note">Texts created automatically by %1$s for the measurement of %2$s. They may be outdated and do not replace medical advice.</string>
     <plurals name="old_months">
