@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** One test, because the DataStore lives as long as the process. */
+/** One test calls all others, because the DataStore lives as long as the process. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], application = Application::class)
 class AppStoreTest {
@@ -25,7 +25,21 @@ class AppStoreTest {
     private fun report(at: Long, vararg sources: SourceId) = SyncReport(at, true, SyncOutcome.SUCCESS, sources = sources.map { SourceReport(it, SyncOutcome.SUCCESS) })
     private suspend fun vicoach() = store.results.first()[SourceId.VICOACH]
 
-    @Test fun `the last result of a service is kept until it is disconnected or deleted`() = runBlocking {
+    @Test fun `what is stored stays as long as it should`() = runBlocking {
+        resultsAreKeptUntilDisconnectedOrDeleted()
+        updateCheckKeepsTheLastVersion()
+    }
+
+    private suspend fun updateCheckKeepsTheLastVersion() {
+        assertEquals(UpdateState(), store.updates.first())
+        store.saveUpdateCheck(1, "0.5.0")
+        store.saveUpdateCheck(2, null)
+        store.dismissUpdate("0.5.0")
+        store.setUpdateHints(false)
+        assertEquals(UpdateState(false, 2, "0.5.0", "0.5.0"), store.updates.first())
+    }
+
+    private suspend fun resultsAreKeptUntilDisconnectedOrDeleted() {
         store.saveToken(SourceId.LANISTA, "a")
         store.saveToken(SourceId.VICOACH, "b")
         store.saveReport(report(1, SourceId.LANISTA, SourceId.VICOACH))

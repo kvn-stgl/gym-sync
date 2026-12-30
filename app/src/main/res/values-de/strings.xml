@@ -414,6 +414,12 @@
     <string name="old_app_title">Lanista Sync ist noch installiert</string>
     <string name="old_app_text">Gym Sync ist der Nachfolger und pausiert, bis Lanista Sync weg ist, sonst stehen deine Trainings doppelt in Health Connect. Entferne zuerst die Daten von Lanista Sync aus Health Connect und deinstalliere es dann.</string>
     <string name="old_app_steps">Anleitung öffnen</string>
+    <string name="update_title">Version %1$s ist verfügbar</string>
+    <string name="update_text">Du lädst und installierst sie selbst. Deine Anmeldungen und Daten bleiben erhalten.</string>
+    <string name="update_open">Release öffnen</string>
+    <string name="update_dismiss">Diese Version nicht</string>
+    <string name="update_hints">Auf neue Versionen hinweisen</string>
+    <string name="update_hints_sub">Fragt beim Öffnen der App höchstens einmal am Tag bei GitHub nach dem neuesten Release. Von selbst wird nichts installiert.</string>
 
     <!-- Graph of what a cardio machine measured -->
     <string name="metric_avg">Ø %1$s</string>

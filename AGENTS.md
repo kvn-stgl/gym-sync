@@ -89,6 +89,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 - This app **never writes to Lanista**. Only the read operations listed in `docs/API-LANISTA.md` are allowed.
 - The same goes for Technogym and vicoach. For vicoach only the calls in `docs/API-VICOACH.md` are allowed, and locks or payment flags are shown, never worked around.
 - Answers of vicoach hold health and profile data: never log them, not even redacted.
+- The only request outside the services is `ReleaseApi` (`data/Updates.kt`): it asks GitHub for the latest release, says nothing about the user or the installed version, and can be switched off. The app never downloads or installs an update itself, and test builds do not ask.
 - Tests must not contact the real server. Use the Ktor `MockEngine` fakes.
 - Do not run requests against a live server of a service from an agent session unless the user asks; keep them few and read-only.
 - Never log, print or commit tokens, passwords or API keys. `Redact` in `data/DebugLog.kt` must keep covering anything new that could carry them, with a test.

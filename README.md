@@ -60,6 +60,15 @@ Three services, each optional. Connect only those you use:
 
 The Gradle wrapper (Gradle 9.9.4) downloads everything else.
 
+## Updates
+
+Gym Sync is not in an app store. There are two ways to notice a new version:
+
+- **In the app:** the overview points out a newer release and links to it. For this the app asks GitHub at most once a day when you open it; you can switch it off in the settings under "About". You download and install the APK yourself.
+- **With [Obtainium](https://github.com/ImranR98/Obtainium)**, an open source app that gets updates straight from the release pages: install it, add the app with the address `https://github.com/kvn-stgl/gym-sync`, and it reports new releases and installs them.
+
+Every release is signed with the same key, so an update keeps logins and data. Android refuses an APK that someone else has signed as an update.
+
 ## Build and install
 
 ```bash
@@ -101,7 +110,7 @@ If Lanista Sync is already uninstalled, delete its data in Health Connect under 
 - A Technogym login lasts one hour, so email and password are stored after you agree, encrypted as well. Disconnecting deletes them.
 - Everything a login needs is stored encrypted with a key in the Android Keystore (AES-256-GCM).
 - Body measurements stay on the device, apart from what goes to Health Connect. Disconnecting vicoach deletes them from the app.
-- Data only flows between the connected services and Health Connect on the device. There are no servers of our own, no analytics and no ads.
+- Data only flows between the connected services and Health Connect on the device. There are no servers of our own, no analytics and no ads. The one other connection asks GitHub for the latest release of the app; it can be switched off.
 - The debug log redacts tokens, sessions, cookies, email addresses and password fields before anything is stored or shared. Answers from vicoach are never logged.
 - `allowBackup` is off.
 

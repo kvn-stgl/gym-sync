@@ -105,6 +105,8 @@ data class OverviewUi(
     val oldApp: Boolean = false,
     /** At least one service can be synced; [permissionsOk] is about all of them */
     val canSync: Boolean = permissionsOk,
+    /** Version of a newer release to point out */
+    val update: String? = null,
     val today: LocalDate = LocalDate.now(),
     /** Reference for "5 minutes ago"; fixed in screenshot tests */
     val nowMs: Long = System.currentTimeMillis(),
@@ -133,6 +135,7 @@ class OverviewActions(
     val onReadWeight: () -> Unit = {},
     val onLogin: (SourceId) -> Unit = {},
     val onDuplicateChoice: (id: String, DuplicateChoice) -> Unit = { _, _ -> },
+    val onDismissUpdate: (version: String) -> Unit = {},
 )
 
 @Composable
@@ -152,10 +155,11 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
 
     val services = vm.services.collectAsStateWithLifecycle().value.orEmpty()
     val choices by vm.duplicateChoices.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
     val oldApp by vm.oldApp.collectAsStateWithLifecycle()
     val login = rememberServiceLogin(vm, askPermissions = true)
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshHealth() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshHealth(); vm.checkForUpdate() }
     val permissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.refreshHealth() }
 
     // Latest body weight: from Health Connect (any app, e.g. a scale), else the value last taken from Lanista
@@ -172,7 +176,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
 
     OverviewContent(
         OverviewUi(availability, permissionsOk, report, running, next.takeIf { services.connected().any { it.hasTrainings } }, ledger, windowDays, tile, debugMode = debugMode,
-            services = services.mapValues { it.value.state }, duplicateChoices = choices, oldApp = oldApp, canSync = canSync),
+            services = services.mapValues { it.value.state }, duplicateChoices = choices, oldApp = oldApp, canSync = canSync, update = update),
         OverviewActions(
             onSync = { vm.syncNow() },
             onOpenTrainings = openTrainings,
@@ -181,6 +185,7 @@ fun OverviewScreen(vm: MainViewModel, openTrainings: () -> Unit, openMeasurement
             onReadWeight = { permissions.launch(setOf(HealthConnectGateway.READ_WEIGHT)) },
             onLogin = login,
             onDuplicateChoice = vm::setDuplicateChoice,
+            onDismissUpdate = vm::dismissUpdate,
         ),
     )
 }
@@ -193,6 +198,7 @@ fun OverviewContent(ui: OverviewUi, actions: OverviewActions, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         if (ui.oldApp) OldAppCard() else StatusHero(ui, actions)
+        ui.update?.let { UpdateCard(it) { actions.onDismissUpdate(it) } }
         AnimatedVisibility(!ui.anyConnected || ServiceState.LOGIN_NEEDED in ui.services.values) {
             ServicesCard(ui.services, actions.onLogin)
         }

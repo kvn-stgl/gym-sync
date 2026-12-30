@@ -4,6 +4,11 @@ All notable changes to Gym Sync. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- A hint on the overview when a newer release is on GitHub. The app looks at most once a day when it is opened; the hint can be closed for a version or switched off in the settings. The app does not download or install anything itself.
+- The README says how to get updates with Obtainium.
+
 ## [0.4.2] - 2026-12-30
 
 ### Added

@@ -2,12 +2,14 @@ package gdn.stieglitz.gymsync
 
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import gdn.stieglitz.gymsync.data.AppStore
 import gdn.stieglitz.gymsync.data.DebugCategory
 import gdn.stieglitz.gymsync.data.DebugLog
 import gdn.stieglitz.gymsync.data.LedgerStore
 import gdn.stieglitz.gymsync.data.LanistaApi
 import gdn.stieglitz.gymsync.sync.HealthConnectGateway
+import gdn.stieglitz.gymsync.data.ReleaseApi
 import gdn.stieglitz.gymsync.data.ServiceState
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.TechnogymApi
@@ -36,6 +38,10 @@ class AppContainer(private val context: Context) {
     val lanista = LanistaApi(debug = debugLog)
     val technogym = TechnogymApi(culture = { technogymCulture(Locale.getDefault()) }, debug = debugLog)
     val vicoach = VicoachApi(debug = debugLog)
+    val releases = ReleaseApi(debug = debugLog)
+    /** null for test builds: their version says nothing, and a release is another app that would not replace them */
+    val releasedVersion: String? = if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) null
+        else runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     /** Built for every run, because the language of exercise names and titles follows the system language */
     private fun sources() = listOf(LanistaSource(lanista, store, lanistaTitles()), TechnogymSource(technogym, store),
         VicoachSource(vicoach, store))

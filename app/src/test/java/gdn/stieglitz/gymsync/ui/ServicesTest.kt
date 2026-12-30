@@ -107,6 +107,31 @@ class ServicesTest {
     }
 
     @Test
+    fun `the hint at a new version can be closed and switched off`() {
+        val closed = mutableListOf<String>()
+        var update by androidx.compose.runtime.mutableStateOf<String?>("9.9.9")
+        compose.setContent { GymSyncTheme { OverviewContent(SampleData.overview().copy(update = update), OverviewActions(onDismissUpdate = { closed += it; update = null })) } }
+        compose.onNodeWithText("Version 9.9.9 is available").performScrollTo().assertExists()
+        compose.onNodeWithText("Not this version").performScrollTo().performClick()
+        assertEquals(listOf("9.9.9"), closed)
+        compose.onNodeWithText("Open the release").assertDoesNotExist()
+    }
+
+    @Test
+    fun `looking for new versions is a setting, but not in test builds`() {
+        var ui by androidx.compose.runtime.mutableStateOf(SettingsUi(
+            emptyMap(), 30, HealthConnectGateway.Availability.AVAILABLE, permissionsOk = true, running = false,
+            appearance = gdn.stieglitz.gymsync.data.Appearance(), debugMode = false,
+            calories = CaloriesUi(false, granted = true, weight = WeightState.Unknown, cached = null), versionName = "1", updateHints = true,
+        ))
+        compose.setContent { GymSyncTheme { SettingsContent(ui, SettingsActions(onUpdateHints = { ui = ui.copy(updateHints = it) })) } }
+        compose.onNode(hasText("Point out new versions") and isToggleable()).performScrollTo().performClick()
+        assertEquals(false, ui.updateHints)
+        ui = ui.copy(updateHints = null)
+        compose.onNodeWithText("Point out new versions").assertDoesNotExist()
+    }
+
+    @Test
     fun `how often and how far back vicoach is loaded can be chosen once it is connected`() {
         var ui by androidx.compose.runtime.mutableStateOf(SettingsUi(
             mapOf(SourceId.LANISTA to ServiceUi(ServiceState.CONNECTED), SourceId.VICOACH to ServiceUi()),

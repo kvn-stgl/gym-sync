@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -87,6 +88,8 @@ data class SettingsUi(
     val vicoachLoadDays: Int = AppStore.DEFAULT_LOAD_DAYS,
     /** How many days back body measurements are read, see [AppStore.measurementDays] */
     val measurementDays: Int = AppStore.ALL_MEASUREMENTS,
+    /** null if this build does not look for updates */
+    val updateHints: Boolean? = null,
 )
 
 data class CaloriesUi(
@@ -100,6 +103,7 @@ class SettingsActions(
     val onWindow: (Int) -> Unit = {},
     val onVicoachLoadDays: (Int) -> Unit = {},
     val onMeasurementDays: (Int) -> Unit = {},
+    val onUpdateHints: (Boolean) -> Unit = {},
     val onRewrite: () -> Unit = {},
     val onPreview: () -> Unit = {},
     val onOpenHealthConnect: () -> Unit = {},
@@ -128,6 +132,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val windowDays by vm.windowDays.collectAsStateWithLifecycle()
     val vicoachLoadDays by vm.vicoachLoadDays.collectAsStateWithLifecycle()
     val measurementDays by vm.measurementDays.collectAsStateWithLifecycle()
+    val updateHints by vm.updateHints.collectAsStateWithLifecycle()
     val debugMode by vm.debugMode.collectAsStateWithLifecycle()
     val availability by vm.availability.collectAsStateWithLifecycle()
     val permissionsOk by vm.permissionsOk.collectAsStateWithLifecycle()
@@ -170,11 +175,13 @@ fun SettingsScreen(vm: MainViewModel) {
         SettingsUi(
             services, windowDays, availability, permissionsOk, running, appearance, debugMode,
             CaloriesUi(caloriesOn, calorieGranted, weight, cached), version, canSync = canSync, vicoachLoadDays = vicoachLoadDays, measurementDays = measurementDays,
+            updateHints = updateHints,
         ),
         SettingsActions(
             onWindow = vm::setWindow,
             onVicoachLoadDays = vm::setVicoachLoadDays,
             onMeasurementDays = vm::setMeasurementDays,
+            onUpdateHints = vm::setUpdateHints,
             onRewrite = { vm.syncNow(force = true) },
             onOpenHealthConnect = { ctx.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) },
             onGrantPermissions = { permissions.launch(SourcePermissions.requested(services.connected())) },
@@ -330,6 +337,10 @@ fun SettingsContent(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
             SettingsRow(Icons.Filled.Build, stringResource(R.string.source_code), stringResource(R.string.source_code_sub)) { openLink(URL_SOURCE) }
             SettingsRow(Icons.Filled.Warning, stringResource(R.string.report_bug)) { openLink(URL_ISSUES) }
             SettingsRow(Icons.Filled.DateRange, stringResource(R.string.changelog)) { openLink(URL_CHANGELOG) }
+            ui.updateHints?.let { on ->
+                SettingsRow(Icons.Filled.Notifications, stringResource(R.string.update_hints), stringResource(R.string.update_hints_sub),
+                    checked = on, onClick = { actions.onUpdateHints(!on) })
+            }
             SettingsRow(Icons.AutoMirrored.Filled.List, stringResource(R.string.licenses)) { showLicenses = true }
             SettingsRow(
                 Icons.Filled.Info,
