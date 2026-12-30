@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,7 +25,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -68,8 +72,13 @@ class BodyTest {
     private val m = BodySamples.latest
     private val soon: Instant = m.instant.plusSeconds(180 * 86_400L)
 
-    private fun show(m: LedgerMeasurement = this.m, all: List<LedgerMeasurement> = BodySamples.all, now: Instant = soon) =
+    private fun show(m: LedgerMeasurement = this.m, all: List<LedgerMeasurement> = BodySamples.all, now: Instant = soon, tab: String? = null) {
         compose.setContent { GymSyncTheme { MeasurementContent(m, all, now = now) } }
+        tab?.let(::tab)
+    }
+    private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private fun tab(name: String) { compose.onNode(hasText(name) and isTab).performClick(); compose.waitForIdle() }
+    private fun tabs() = compose.onAllNodes(isTab).fetchSemanticsNodes().associate { it.config[SemanticsProperties.Text].first().text to it.config[SemanticsProperties.Selected] }
     private fun open(title: String) = compose.onNodeWithText(title).performScrollTo().performClick()
     private fun top(text: String) = compose.onNode(hasText(text, substring = true)).fetchSemanticsNode().positionInRoot.y
     private fun description(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.single()
@@ -89,14 +98,20 @@ class BodyTest {
     fun `values say how they changed, with the digits they are shown with`() {
         val before = BodySamples.before.copy(heartRate = 64.6, cellFitness = m.cellFitness?.copy(value = 6.0), visceralFat = m.visceralFat?.copy(value = 1.64))
         show(all = listOf(m, before))
-        listOf("-0.04 kg", "+0.2 °", "-3 bpm", "unchanged").forEach { compose.onAllNodesWithText("$it since Jun 2, 2026").onFirst().assertExists() }
+        for ((tab, change) in listOf("Body" to "-0.04 kg", "Metabolism" to "+0.2 °", "Heart" to "-3 bpm", "Heart" to "unchanged")) {
+            tab(tab)
+            compose.onNodeWithText("$change since Jun 2, 2026").assertExists()
+        }
     }
 
     @Test
     fun `the history follows the head, and who rates is said once`() {
         show()
-        assertTrue(top("Change since") < top("History") && top("History") < top("Muscles by region"))
-        compose.onAllNodesWithText("The ratings on this page are from vicoach", substring = true).assertCountEquals(1)
+        assertTrue(top("Change since") < top("History") && top("History") < top("Biological age"))
+        for (tab in listOf("Body", "Metabolism", "Heart")) {
+            tab(tab)
+            compose.onAllNodesWithText("The ratings on this page are from vicoach", substring = true).assertCountEquals(1)
+        }
     }
 
     @Test
@@ -105,12 +120,18 @@ class BodyTest {
         // The regions keep their ranges, but their scale cannot be tapped
         var shown by mutableStateOf(m)
         compose.setContent { GymSyncTheme { MeasurementContent(shown, BodySamples.all, now = soon) } }
-        compose.onNodeWithText("tap a level", substring = true).assertExists()
+        for (tab in listOf("Body", "Metabolism", "Heart")) {
+            tab(tab)
+            compose.onNodeWithText("tap a level", substring = true).assertExists()
+        }
         shown = m.copy(muscle = m.muscle?.plain(), fatMass = m.fatMass?.plain(), visceralFat = m.visceralFat?.plain(), cellFitness = m.cellFitness?.plain(),
             waterBalance = m.waterBalance?.copy(ranges = emptyList()), heartRating = m.heartRating?.copy(ranges = emptyList()),
             oxygenRating = m.oxygenRating?.copy(ranges = emptyList()), hrvRating = m.hrvRating?.copy(ranges = emptyList()))
-        compose.onNodeWithText("The ratings on this page are from vicoach.").assertExists()
-        compose.onNodeWithText("tap a level", substring = true).assertDoesNotExist()
+        for (tab in listOf("Body", "Metabolism", "Heart")) {
+            tab(tab)
+            compose.onNodeWithText("The ratings on this page are from vicoach.").assertExists()
+            compose.onNodeWithText("tap a level", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test
@@ -130,7 +151,7 @@ class BodyTest {
 
     @Test
     fun `a region can be chosen in the list and shows its share of the muscles`() {
-        show()
+        show(tab = "Body")
         val row = compose.onNode(hasText("Left arm") and hasClickAction()).performScrollTo()
         row.performClick()
         compose.onNodeWithText("6.6 % of the muscle mass", substring = true, useUnmergedTree = true).assertExists()
@@ -141,7 +162,7 @@ class BodyTest {
 
     @Test
     fun `a tap on the figure opens the details right below it`() {
-        show()
+        show(tab = "Body")
         val figure = compose.onNode(SemanticsMatcher("figure") { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { "seen from the front" in it }
         }).performScrollTo()
@@ -152,7 +173,7 @@ class BodyTest {
 
     @Test
     fun `a region that was not measured says so and is never 0`() {
-        show(m.copy(muscleParts = m.muscleParts - BodyPart.LEFT_LEG))
+        show(m.copy(muscleParts = m.muscleParts - BodyPart.LEFT_LEG), tab = "Body")
         compose.onNode(hasText("Left leg") and hasText("not measured")).assertExists()
         compose.onNodeWithText("Muscle mass of the legs", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Muscle mass of the arms: right and left (5 kg)").assertExists()
@@ -161,12 +182,13 @@ class BodyTest {
 
     @Test
     fun `the graphics say in words what they show`() {
-        show()
+        show(tab = "Body")
         val figure = compose.onNode(SemanticsMatcher("figure") { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { "seen from the front" in it }
         }).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
         listOf("Left arm 2.4 kg, Level\u00a04\u00a0of\u00a07", "Right leg 7.4 kg, Level\u00a03\u00a0of\u00a07", "Trunk").forEach { assertTrue("$it in $figure", it in figure) }
         assertTrue("Water 58 %" in description("composition"))
+        tab("Overview")
         val history = description("history")
         listOf("2023", "79.6 kg", "84 kg").forEach { assertTrue("$it in $history", it in history) }
     }
@@ -178,7 +200,7 @@ class BodyTest {
 
     @Test
     fun `a tap on the composition marks its line, and once more clears it`() {
-        show()
+        show(tab = "Body")
         tapBar("composition", 0.3f)
         line("Water").assertIsSelected()
         compose.onNodeWithText("46.2 kg of 79.6 kg body weight", useUnmergedTree = true).assertExists()
@@ -238,7 +260,7 @@ class BodyTest {
 
     @Test
     fun `dragging along a bar walks through its parts`() {
-        show()
+        show(tab = "Body")
         compose.onNodeWithTag("composition").performScrollTo().performTouchInput {
             down(androidx.compose.ui.geometry.Offset(width * 0.1f, height / 2f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.4f, height / 2f))
             moveTo(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)); up()
@@ -248,7 +270,7 @@ class BodyTest {
 
     @Test
     fun `the comparison of the sides chooses the region of the body`() {
-        show()
+        show(tab = "Body")
         compose.onAllNodesWithTag("split")[0].performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.8f, height / 2f)) }
         line("Left arm").assertIsSelected()
         line("Right arm").assertIsNotSelected()
@@ -289,24 +311,26 @@ class BodyTest {
 
     @Test
     fun `text on a data colour is readable`() {
-        val colors = mutableListOf<androidx.compose.ui.graphics.Color>()
+        val colors = mutableListOf<Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>>()
         compose.setContent {
             for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) GymSyncTheme(mode) {
-                TissueKind.entries.forEach { colors += gdn.stieglitz.gymsync.ui.theme.tissueColor(it) }
-                gdn.stieglitz.gymsync.ui.theme.pairColors().toList().forEach { colors += it }
+                val surface = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow
+                TissueKind.entries.forEach { colors += gdn.stieglitz.gymsync.ui.theme.tissueColor(it) to surface }
+                gdn.stieglitz.gymsync.ui.theme.pairColors().toList().forEach { colors += it to surface }
+                (1..5).forEach { colors += gdn.stieglitz.gymsync.ui.theme.zoneColor(it, 5) to surface }
             }
         }
         compose.waitForIdle()
-        assertTrue(colors.size >= 16)
-        for (c in colors) {
-            val (light, dark) = listOf(c.luminance(), gdn.stieglitz.gymsync.ui.theme.onDataColor(c).luminance()).sortedDescending()
+        assertTrue(colors.size >= 26)
+        for ((c, surface) in colors) {
+            val (light, dark) = listOf(c.compositeOver(surface).luminance(), gdn.stieglitz.gymsync.ui.theme.onDataColor(c, surface).luminance()).sortedDescending()
             assertTrue("$c", (light + 0.05f) / (dark + 0.05f) >= 4.5f)
         }
     }
 
     @Test
     fun `a chosen region shows its own scale in place of the explanation`() {
-        show()
+        show(tab = "Body")
         assertEquals("Level 1: less favourable, Level 7: more favourable", description("region_scale"))
         val height = compose.onNodeWithTag("region_scale").fetchSemanticsNode().size
         val list = line("Left arm").performScrollTo()
@@ -319,75 +343,103 @@ class BodyTest {
 
     @Test
     fun `the own normal range comes before the general one`() {
-        show()
+        show(tab = "Heart")
         assertTrue(top("Your own normal range according to vicoach: 38 to 56 ms") < top("General normal range according to vicoach: 20 to 70 ms"))
         compose.onNode(SemanticsMatcher("bar") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("48 ms, Your own") } }).assertExists()
     }
 
     @Test
     fun `without an own range the general one is shown alone`() {
-        show(BodySamples.before)
+        show(BodySamples.before, tab = "Heart")
         compose.onNodeWithText("Your own normal range", substring = true).assertDoesNotExist()
         compose.onNodeWithText("General normal range", substring = true).assertExists()
     }
 
     @Test
     fun `heart rate, oxygen, muscles and BMI are there`() {
-        show()
+        show(tab = "Heart")
         compose.onNodeWithText("Level 7: below 75 bpm (your value)").assertExists()
+        tab("Metabolism")
         compose.onNodeWithText("Level 3: 95 to 100 % (your value)").assertExists()
+        tab("Body")
         compose.onNode(hasText("Muscle mass in total") and hasText("36.4 kg")).assertExists()
         compose.onNode(hasText("BMI") and hasText("24.6")).assertExists()
     }
 
     @Test
-    fun `the marks at the top jump to their section and stay`() {
+    fun `each section has a tab that says which one is open`() {
         show()
-        val before = top("Water distribution")
-        compose.onNode(hasText("Metabolism") and hasClickAction()).performClick()
-        compose.waitForIdle()
-        val chip = compose.onNode(hasText("Metabolism") and hasClickAction()).fetchSemanticsNode()
-        assertTrue(top("Water distribution") < before)
-        assertTrue("right below the marks", top("Water distribution") - chip.positionInRoot.y - chip.size.height in 0f..60f)
-        compose.onNode(hasText("Body") and hasClickAction()).performClick()
-        compose.waitForIdle()
-        assertTrue(top("Muscles by region") < top("Water distribution"))
-        compose.onNode(hasText("Heart") and hasClickAction()).assertExists()
+        assertEquals(mapOf("Overview" to true, "Body" to false, "Metabolism" to false, "Heart" to false), tabs())
+        for ((tab, content) in listOf("Heart" to "Heart rate variability", "Body" to "Composition", "Metabolism" to "Water distribution", "Overview" to "History")) {
+            tab(tab)
+            assertEquals(setOf(tab), tabs().filterValues { it }.keys)
+            compose.onNodeWithText(content).assertExists()
+        }
+        compose.onNodeWithText("Water distribution").assertDoesNotExist()
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h3400dp")
-    fun `a tapped mark stays selected where its section cannot get up to the marks`() {
-        show()
-        fun mark(name: String) = compose.onNode(hasText(name) and hasClickAction())
-        val before = top("Water distribution")
-        for (name in listOf("Metabolism", "Heart", "Metabolism")) {
-            mark(name).performClick()
-            compose.waitForIdle()
-            mark(name).assertIsSelected()
-        }
-        val chip = mark("Metabolism").fetchSemanticsNode()
-        assertTrue("the page has moved", top("Water distribution") < before)
-        assertTrue("but not up to the marks", top("Water distribution") - chip.positionInRoot.y - chip.size.height > 120f)
-        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.3f) }
+    fun `swiping goes to the next tab, but not from a bar`() {
+        show(tab = "Metabolism")
+        compose.onAllNodesWithTag("split").onFirst().performTouchInput { swipeLeft() }
         compose.waitForIdle()
-        mark("Body").assertIsSelected()
+        assertEquals(true, tabs()["Metabolism"])
+        val title = top("Water distribution") + 10
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.9f, title), androidx.compose.ui.geometry.Offset(width * 0.1f, title)) }
+        compose.waitForIdle()
+        assertEquals(true, tabs()["Heart"])
     }
 
     @Test
-    fun `the mark of the section in view is selected`() {
-        show()
-        fun selected(name: String) = compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().first().config.getOrNull(SemanticsProperties.Selected)
-        assertEquals(listOf(true, false, false), listOf("Body", "Metabolism", "Heart").map(::selected))
-        for (name in listOf("Metabolism", "Heart", "Body")) {
-            compose.onNode(hasText(name) and hasClickAction()).performClick()
+    fun `a tab keeps what was opened in it`() {
+        show(tab = "Body")
+        line("Left arm").performScrollTo().performClick()
+        tab("Heart"); tab("Body")
+        line("Left arm").assertIsSelected()
+    }
+
+    @Test
+    fun `the open tab stays when a new load adds or removes one before it`() {
+        val less = m.copy(waterInCellsKg = null, waterOutsideCellsKg = null, waterBalance = null, cellFitness = null, oxygenPercent = null)
+        var shown by mutableStateOf(m)
+        compose.setContent { GymSyncTheme { MeasurementContent(shown, BodySamples.all, now = soon) } }
+        tab("Heart")
+        for (next in listOf(less, m)) {
+            shown = next
             compose.waitForIdle()
-            assertEquals(name, listOf(name), listOf("Body", "Metabolism", "Heart").filter { selected(it) == true })
+            assertEquals(if (next == m) 4 else 3, tabs().size)
+            assertEquals(setOf("Heart"), tabs().filterValues { it }.keys)
+            compose.onNodeWithText("Heart rate variability").assertExists()
         }
-        open("Training zones"); open("Recommendations")
-        compose.onNodeWithText("Health Connect", substring = true).performScrollTo()
+        // The open one itself is gone
+        shown = m.copy(heartRate = null, hrvMs = null, trainingZones = null)
         compose.waitForIdle()
-        assertEquals("past the last section", emptyList<String>(), listOf("Body", "Metabolism", "Heart").filter { selected(it) == true })
+        assertEquals(setOf("Metabolism"), tabs().filterValues { it }.keys)
+    }
+
+    @Test
+    fun `the point chosen in the history outlives a visit to another tab`() {
+        show()
+        compose.onNodeWithTag("history").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.15f, height / 2f)) }
+        compose.onNodeWithText("Jul 17, 2023: 84 kg").assertExists()
+        tab("Heart"); tab("Overview")
+        compose.onNodeWithText("Jul 17, 2023: 84 kg").assertExists()
+    }
+
+    @Test
+    fun `the total muscle mass alone is on the overview, not in an empty tab`() {
+        val bare = LedgerMeasurement("x", m.source, m.time, weightKg = 80.0, muscle = m.muscle?.copy(rating = null))
+        show(bare, listOf(bare))
+        assertEquals(emptyMap<String, Boolean>(), tabs())
+        compose.onNodeWithText("36.4 kg").assertExists()
+    }
+
+    @Test
+    fun `what was not measured has no tab`() {
+        val bare = LedgerMeasurement("x", m.source, m.time, weightKg = 80.0)
+        show(bare, listOf(bare))
+        assertEquals(emptyMap<String, Boolean>(), tabs())
+        compose.onNodeWithText("80 kg").assertExists()
     }
 
     // ---- Rating ----
@@ -426,7 +478,8 @@ class BodyTest {
     @Test
     fun `values that need it say what they mean after a tap`() {
         show()
-        for ((title, text) in listOf("Composition" to "Water is all the water", "Visceral fat" to "Fat deep in the belly", "Cell fitness" to "An angle in degrees")) {
+        for ((tab, title, text) in listOf(Triple("Body", "Composition", "Water is all the water"), Triple("Body", "Visceral fat", "Fat deep in the belly"), Triple("Metabolism", "Cell fitness", "An angle in degrees"))) {
+            tab(tab)
             compose.onNodeWithText(text, substring = true).assertDoesNotExist()
             val button = compose.onNodeWithContentDescription("What does this mean? $title").performScrollTo()
             button.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
@@ -440,12 +493,15 @@ class BodyTest {
     fun `without a level only the value shows`() {
         val bare = LedgerMeasurement("x", m.source, m.time, visceralFat = checkNotNull(m.visceralFat).copy(rating = null))
         show(bare, listOf(bare))
+        assertEquals(setOf("Overview", "Body"), tabs().keys)
+        compose.onNodeWithText("Nothing of this measurement is in Health Connect.").assertExists()
+        listOf("Biological age", "Recommendations").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        tab("Body")
         compose.onNodeWithText("1.6 kg").assertExists()
         compose.onAllNodesWithTag("scale").assertCountEquals(0)
-        compose.onNodeWithText("Nothing of this measurement is in Health Connect.").assertExists()
+        compose.onNodeWithText("The ratings on this page", substring = true).assertDoesNotExist()
         // Everything else is left out instead of being empty
-        listOf("Muscles by region", "Composition", "Water distribution", "Cell fitness", "Heart", "Biological age", "Training zones", "Recommendations")
-            .forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Muscles by region", "Composition", "Fat mass").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
     }
 
     @Test
@@ -485,12 +541,13 @@ class BodyTest {
     @Test
     fun `estimates are closed at first and show no values`() {
         show()
-        for (title in listOf("Biological age", "Training zones", "Recommendations")) {
+        for ((tab, title) in listOf("Heart" to "Training zones", "Overview" to "Biological age", "Overview" to "Recommendations")) {
+            tab(tab)
             compose.onNodeWithText(title).performScrollTo().assertHasClickAction()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
                 .assert(hasText("Assessment by vicoach"))
         }
-        listOf("36 years", "95 to 114 bpm", "Example headline", "How the value is derived is not known").forEach {
+        listOf("36 years", "Example headline", "How the value is derived is not known").forEach {
             compose.onNodeWithText(it, substring = true).assertDoesNotExist()
         }
         open("Biological age")
@@ -502,26 +559,31 @@ class BodyTest {
         show()
         open("Biological age")
         assertTrue(top("How the value is derived is not known") < top("36 years"))
-        open("Training zones")
-        assertTrue(top("do not replace a performance test") < top("95 to 114 bpm"))
         open("Recommendations")
         assertTrue(top("do not replace medical advice") < top("Example headline"))
         assertTrue("in the order of the service", top("Example headline") < top("Second example"))
         // Plain text: neither interpreted nor clickable
         compose.onNodeWithText("Invented <b>text</b> with a link: https://example.org").assert(!hasClickAction())
+        tab("Heart")
+        open("Training zones")
+        assertTrue(top("do not replace a performance test") < top("95 to 114 bpm"))
     }
 
     @Test
     fun `after 180 days zones and texts say how old they are`() {
         show(now = m.instant.plusSeconds(181 * 86_400L))
-        open("Training zones"); open("Recommendations"); open("Biological age")
-        compose.onAllNodesWithText("This measurement is 5 months old.").assertCountEquals(2)
+        open("Recommendations"); open("Biological age")
+        compose.onAllNodesWithText("This measurement is 5 months old.").assertCountEquals(1)
+        tab("Heart"); open("Training zones")
+        compose.onAllNodesWithText("This measurement is 5 months old.").assertCountEquals(1)
     }
 
     @Test
     fun `up to 180 days nothing is said about the age`() {
         show(now = soon)
-        open("Training zones"); open("Recommendations")
+        open("Recommendations")
+        compose.onAllNodesWithText("This measurement is", substring = true).assertCountEquals(0)
+        tab("Heart"); open("Training zones")
         compose.onAllNodesWithText("This measurement is", substring = true).assertCountEquals(0)
     }
 

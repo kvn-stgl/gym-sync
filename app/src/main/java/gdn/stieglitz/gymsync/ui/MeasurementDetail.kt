@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,23 +28,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,8 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +65,7 @@ import gdn.stieglitz.gymsync.data.BodyPart
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
 import gdn.stieglitz.gymsync.data.MeasurementAdvice
 import gdn.stieglitz.gymsync.data.RatedValue
+import gdn.stieglitz.gymsync.data.Rating
 import gdn.stieglitz.gymsync.ui.theme.color
 import gdn.stieglitz.gymsync.ui.theme.spacing
 import java.time.Instant
@@ -78,100 +73,82 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
-/** Where the sections end, among their starts */
-private const val END = 0
+/**
+ * A tab. If something in it is rated, a note about that belongs above the content.
+ *
+ * @param scales what it shows as a [RatingScale]; those with ranges can be tapped
+ * @param otherRating whether it shows a rating that is not one of [scales]
+ */
+private class Section(@param:StringRes val title: Int, val scales: List<Rating> = emptyList(), val otherRating: Boolean = false, val content: @Composable ColumnScope.() -> Unit)
 
 /** From this age on, estimates and texts say how old they are. */
 private const val OLD_DAYS = 180L
 
-/** One body measurement, compared with the one before it in [all]. */
+/** One body measurement, compared with the one before it in [all]. What it has no values for has no tab. */
 @Composable
 fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modifier: Modifier = Modifier, now: Instant = Instant.now()) {
     val spacing = MaterialTheme.spacing
     val previous = m.previousIn(all)
     val service = stringResource(m.source.nameRes)
-    // A different measurement starts at the top with everything closed
+    // A different measurement starts at the first tab with everything closed
     key(m.ledgerId) {
-        val scroll = rememberScrollState()
-        val scope = rememberCoroutineScope()
-        val starts = remember { mutableStateMapOf<Int, Int>() }
-        val sections = listOfNotNull<Pair<Int, @Composable ColumnScope.() -> Unit>>(
-            if (m.muscle != null || m.muscleParts.isNotEmpty() || m.composition.isNotEmpty() || m.fatMass != null || m.fatParts.isNotEmpty() || m.visceralFat != null)
-                R.string.section_body to { BodySection(m, previous, service) } else null,
+        val sections = listOfNotNull(
+            Section(R.string.section_overview) { Overview(m, previous, all, service, now) },
+            // The total muscle mass alone is on the overview
+            if (m.muscle?.rating != null || m.muscleParts.isNotEmpty() || m.composition.isNotEmpty() || m.fatMass != null || m.fatParts.isNotEmpty() || m.visceralFat != null)
+                Section(R.string.section_body, listOfNotNull(m.muscle?.rating, m.fatMass?.rating, m.visceralFat?.rating),
+                    // The scale of the regions belongs to the figure: it is rated too, but a tap on it does nothing
+                    otherRating = m.muscleParts.values.any { it.rating != null }) { BodySection(m, previous, service) } else null,
             if (m.waterInCellsKg != null || m.waterOutsideCellsKg != null || m.waterBalance != null || m.cellFitness != null || m.oxygenPercent != null)
-                R.string.section_metabolism to { MetabolismSection(m, previous, service) } else null,
-            if (m.heartRate != null || m.hrvMs != null) R.string.section_heart to { HeartCard(m, previous, service) } else null,
+                Section(R.string.section_metabolism, listOfNotNull(m.waterBalance, m.cellFitness?.rating, m.oxygenRating.takeIf { m.oxygenPercent != null })) { MetabolismSection(m, previous, service) } else null,
+            if (m.heartRate != null || m.hrvMs != null || m.trainingZones != null)
+                Section(R.string.section_heart, listOfNotNull(m.heartRating.takeIf { m.heartRate != null }, m.hrvRating.takeIf { m.hrvMs != null })) { HeartSection(m, previous, service, now) } else null,
         )
-        // The section below the marks; none once the page is past the last one
-        val line = with(LocalDensity.current) { 120.dp.roundToPx() }
-        val names = sections.map { it.first }
-        // The mark tapped last, and where the page came to rest (null: still on the way). It counts until the page
-        // moves again: the sections near the end do not get up to the marks
-        var jump by remember { mutableStateOf<Pair<Int, Int?>?>(null) }
-        val current by remember(names, line) {
-            derivedStateOf {
-                val y = scroll.value + line
-                val tapped = jump?.takeIf { (_, rest) -> rest == null || rest == scroll.value }?.first
-                when {
-                    tapped != null -> tapped
-                    (starts[END] ?: Int.MAX_VALUE) <= y -> null
-                    // A short last section never gets up to the marks
-                    scroll.value > 0 && !scroll.canScrollForward && (starts[names.lastOrNull()] ?: 0) >= scroll.value -> names.last()
-                    else -> names.lastOrNull { (starts[it] ?: Int.MAX_VALUE) <= y } ?: names.firstOrNull()
-                }
-            }
-        }
+        val pager = rememberPagerState { sections.size }
+        // While a measurement is loaded again a tab can vanish; the pager notices only after the tabs are drawn
+        val open = pager.currentPage.coerceAtMost(sections.lastIndex)
+        val scope = rememberCoroutineScope()
         Column(modifier.fillMaxSize()) {
-            // Stays while the page scrolls. With one section there is nowhere to jump to
-            if (sections.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = spacing.lg), Arrangement.spacedBy(spacing.sm)) {
-                names.forEach { name ->
-                    val selected = name == current
-                    val visible = remember { BringIntoViewRequester() }
-                    // With large type the marks do not all fit
-                    LaunchedEffect(selected) { if (selected) visible.bringIntoView() }
-                    FilterChip(selected, onClick = { starts[name]?.let { y -> scope.launch {
-                        val mine = Pair<Int, Int?>(name, null)
-                        jump = mine
-                        // Another tap may have taken over meanwhile
-                        try { scroll.animateScrollTo(y) } finally { if (jump === mine) jump = name to scroll.value }
-                    } } }, label = { Text(stringResource(name)) },
-                        modifier = Modifier.bringIntoViewRequester(visible))
+            // As wide as their names, so nothing is cut off with large type: then the row scrolls
+            if (sections.size > 1) PrimaryScrollableTabRow(open, edgePadding = spacing.sm, minTabWidth = 72.dp) {
+                sections.forEachIndexed { i, section ->
+                    Tab(i == open, onClick = { scope.launch { pager.animateScrollToPage(i) } }, text = { Text(stringResource(section.title), maxLines = 1) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(spacing.lg),
-            ) {
-                Head(m, previous)
-                if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
-                if (m.isRated()) Text(listOfNotNull(stringResource(R.string.ratings_by, service), if (m.scales().any { it.ranges.isNotEmpty() }) stringResource(R.string.ratings_tap) else null).joinToString(" "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                sections.forEach { (name, content) ->
-                    Column(Modifier.onPlaced { starts[name] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg), content = content)
+            // The key keeps the open tab open when one before it comes or goes
+            HorizontalPager(pager, Modifier.weight(1f), key = { sections[it].title }) { page ->
+                val section = sections[page]
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = spacing.lg, vertical = spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                ) {
+                    if (section.scales.isNotEmpty() || section.otherRating) Text(
+                        listOfNotNull(stringResource(R.string.ratings_by, service), if (section.scales.any { it.ranges.isNotEmpty() }) stringResource(R.string.ratings_tap) else null).joinToString(" "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    section.content(this)
                 }
-                Column(Modifier.onPlaced { starts[END] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg)) { Estimates(m, service, now) }
-                Text(
-                    if (m.inHealthConnect.isEmpty()) stringResource(R.string.body_not_in_hc) else stringResource(R.string.body_in_hc, typeNames(m.inHealthConnect)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(spacing.lg))
             }
         }
     }
 }
 
+@Composable
+private fun Overview(m: LedgerMeasurement, previous: LedgerMeasurement?, all: List<LedgerMeasurement>, service: String, now: Instant) {
+    Head(m, previous)
+    if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
+    BioAge(m, service)
+    Advice(m, service, now)
+    Text(
+        if (m.inHealthConnect.isEmpty()) stringResource(R.string.body_not_in_hc) else stringResource(R.string.body_in_hc, typeNames(m.inHealthConnect)),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** The measurement of the same service before this one. */
 internal fun LedgerMeasurement.previousIn(all: List<LedgerMeasurement>) =
     all.filter { it.source == source && it.instant < instant }.maxByOrNull { it.instant }
-
-/** What the sections show as a [RatingScale]; those with ranges can be tapped. The biological age says itself whose estimate it is. */
-private fun LedgerMeasurement.scales() = listOfNotNull(muscle?.rating, fatMass?.rating, visceralFat?.rating, waterBalance, cellFitness?.rating,
-    oxygenRating.takeIf { oxygenPercent != null }, heartRating.takeIf { heartRate != null }, hrvRating.takeIf { hrvMs != null })
-
-/** The scale of the regions belongs to the figure: it is rated too, but a tap on it does nothing. */
-private fun LedgerMeasurement.isRated() = scales().isNotEmpty() || muscleParts.values.any { it.rating != null }
 
 @Composable
 private fun BodySection(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
@@ -481,54 +458,55 @@ private fun WaterCard(m: LedgerMeasurement, previous: LedgerMeasurement?) {
 }
 
 @Composable
-private fun HeartCard(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {
-    val missing = stringResource(R.string.body_not_measured)
-    DetailCard(R.string.heart_title) {
-        val rate = m.heartRate?.let { stringResource(R.string.bpm, Fmt.num(Math.round(it).toDouble())) }
-        ValueRow(stringResource(R.string.metric_heart_rate), rate ?: missing)
-        m.heartRate?.let { Change(it, previous?.heartRate, stringResource(R.string.unit_bpm), previous, digits = 0) }
-        if (rate != null) m.heartRating?.let { RatingScale(it, stringResource(R.string.unit_bpm)) }
-        val hrv = m.hrvMs?.let { "${Fmt.num1(it)} ms" }
-        ValueRow(stringResource(R.string.body_hrv), hrv ?: missing, modifier = Modifier.padding(top = MaterialTheme.spacing.sm))
-        if (m.hrvMs == null || hrv == null) return@DetailCard
-        Change(m.hrvMs, previous?.hrvMs, "ms", previous)
-        m.hrvRating?.let { RatingScale(it, "ms") }
-        // The own range says more about a person than that of everybody, so the bar shows it if there is one
-        val texts = listOfNotNull(
-            m.hrvOwnNormal?.let { stringResource(R.string.hrv_own_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
-            m.hrvNormal?.let { stringResource(R.string.hrv_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
-        )
-        (m.hrvOwnNormal ?: m.hrvNormal)?.let { RangeBar(m.hrvMs, it, "$hrv, ${texts.first()}") }
-        texts.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun HeartSection(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String, now: Instant) {
+    m.heartRate?.let {
+        DetailCard(R.string.metric_heart_rate) {
+            Rated(RatedValue(it, m.heartRating), Fmt.num(Math.round(it).toDouble()), stringResource(R.string.unit_bpm), previous?.heartRate, previous, digits = 0)
+        }
+    }
+    m.hrvMs?.let { hrv ->
+        DetailCard(R.string.body_hrv) {
+            Rated(RatedValue(hrv, m.hrvRating), Fmt.num1(hrv), "ms", previous?.hrvMs, previous)
+            // The own range says more about a person than that of everybody, so the bar shows it if there is one
+            val texts = listOfNotNull(
+                m.hrvOwnNormal?.let { stringResource(R.string.hrv_own_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
+                m.hrvNormal?.let { stringResource(R.string.hrv_normal, service, Fmt.num1(it.min), Fmt.num1(it.max)) },
+            )
+            (m.hrvOwnNormal ?: m.hrvNormal)?.let { RangeBar(hrv, it, "${Fmt.num1(hrv)} ms, ${texts.first()}") }
+            texts.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    m.trainingZones?.let {
+        Estimate(R.string.zones_title, service) {
+            Caveat(stringResource(R.string.zones_note, service, Fmt.date(m.time)), ageText(m, now))
+            ZoneBand(it, service)
+        }
     }
 }
 
 // ---- What the service concludes: closed at first, the caveat before the content ----
 
 @Composable
-private fun Estimates(m: LedgerMeasurement, service: String, now: Instant) {
-    val by = stringResource(R.string.estimate_by, service)
-    val date = Fmt.date(m.time)
-    val color = MaterialTheme.colorScheme.surfaceContainerLow
-    m.bioAge?.let {
-        ExpandableCard(stringResource(R.string.bio_age_title), sub = by, color = color) {
-            Caveat(stringResource(R.string.bio_age_note, service))
-            Rated(it, Fmt.num1(it.value), stringResource(R.string.years))
-        }
+private fun Estimate(@StringRes title: Int, service: String, content: @Composable ColumnScope.() -> Unit) =
+    ExpandableCard(stringResource(title), sub = stringResource(R.string.estimate_by, service), color = MaterialTheme.colorScheme.surfaceContainerLow, content = content)
+
+@Composable
+private fun BioAge(m: LedgerMeasurement, service: String) {
+    val age = m.bioAge ?: return
+    Estimate(R.string.bio_age_title, service) {
+        Caveat(stringResource(R.string.bio_age_note, service))
+        Rated(age, Fmt.num1(age.value), stringResource(R.string.years))
     }
-    m.trainingZones?.let {
-        ExpandableCard(stringResource(R.string.zones_title), sub = by, color = color) {
-            Caveat(stringResource(R.string.zones_note, service, date), ageText(m, now))
-            ZoneBand(it, service)
-        }
-    }
-    m.advice?.let {
-        ExpandableCard(stringResource(R.string.advice_title), sub = by, color = color) {
-            Caveat(stringResource(R.string.advice_note, service, date), ageText(m, now))
-            it.items.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider()
-                AdviceItem(item)
-            }
+}
+
+@Composable
+private fun Advice(m: LedgerMeasurement, service: String, now: Instant) {
+    val advice = m.advice ?: return
+    Estimate(R.string.advice_title, service) {
+        Caveat(stringResource(R.string.advice_note, service, Fmt.date(m.time)), ageText(m, now))
+        advice.items.forEachIndexed { i, item ->
+            if (i > 0) HorizontalDivider()
+            AdviceItem(item)
         }
     }
 }

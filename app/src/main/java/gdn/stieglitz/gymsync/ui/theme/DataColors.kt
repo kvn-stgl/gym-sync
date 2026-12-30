@@ -3,6 +3,7 @@ package gdn.stieglitz.gymsync.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import gdn.stieglitz.gymsync.data.Rating
@@ -39,8 +40,8 @@ private val dark: Boolean @Composable get() = MaterialTheme.colorScheme.surface.
 @Composable
 fun tissueColor(kind: TissueKind): Color = (if (dark) DarkTissue else LightTissue).getValue(kind)
 
-/** Black or white, whichever is easier to read on [color]: always a contrast of at least 4.5. */
-fun onDataColor(color: Color): Color = if (color.luminance() > 0.179f) Color.Black else Color.White
+/** Black or white, whichever is easier to read on [color], which may let the [surface] through: always a contrast of at least 4.5. */
+fun onDataColor(color: Color, surface: Color): Color = if (color.compositeOver(surface).luminance() > 0.179f) Color.Black else Color.White
 
 /** Two parts of one whole that carry no rating, so not in the hue of [levelColor]: strong and faint blue. */
 @Composable
