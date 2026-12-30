@@ -2,7 +2,7 @@
   <img src="docs/logo.svg" width="112" height="112" alt="Gym Sync logo">
 </p>
 
-<h1 align="center">Gym Sync (Lanista, Technogym)</h1>
+<h1 align="center">Gym Sync (Lanista, Technogym, vicoach)</h1>
 
 <p align="center">
   <a href="https://github.com/kvn-stgl/gym-sync/releases/latest">Download the latest release</a>
@@ -20,24 +20,32 @@
 
 <p>
   <img src="app/src/test/screenshots/overview_light.png" width="240" alt="Overview with sync status and recent trainings">
-  <img src="app/src/test/screenshots/trainings_both.png" width="240" alt="Trainings of both services">
+  <img src="app/src/test/screenshots/trainings_both.png" width="240" alt="Trainings from Lanista and Technogym">
   <img src="app/src/test/screenshots/day_technogym.png" width="240" alt="Details of a training with the values of a cardio machine">
   <img src="app/src/test/screenshots/settings.png" width="240" alt="Settings">
-  <img src="app/src/test/screenshots/body_list.png" width="240" alt="List of body measurements">
+  <img src="app/src/test/screenshots/body_list.png" width="240" alt="List of body measurements from vicoach">
 </p>
 
 ## Features
 
-- **Three services, each optional:** Lanista, Technogym and vicoach (Technogym not yet tested with a real account).
-- **Body measurements** (vicoach): weight, body fat, body water, lean body mass, heart rate, heart rate variability and oxygen saturation go to Health Connect. The app shows every measurement in detail, with muscles by region, composition and history, also the values Health Connect has no place for.
+Three services, each optional. Connect only those you use:
+
+| Service | What the app reads | What goes to Health Connect |
+|---|---|---|
+| **Lanista** | training diary, body weight | exercise sessions, distances, body weight, optionally estimated calories |
+| **Technogym** (not yet tested with a real account) | workouts, values of cardio machines | exercise sessions, distances, heart rate, power, speed, step cadence, ascent, floors, calories |
+| **vicoach** (cardioscan mescan) | body measurements | weight, body fat, body water, lean body mass, heart rate, heart rate variability, oxygen saturation |
+
+- **Body measurements** (vicoach): the app shows every measurement in detail, also the values Health Connect has no place for: muscles by region, composition, fat mass, visceral fat, water distribution, cell fitness, biological age and training zones. With them come the change since the measurement before, the history, and the ratings and recommendations of vicoach, which are not a medical finding.
+- **All measurements, whatever their age:** the sync period is only for trainings. New ones come with every sync, or right away with a button or by pulling down on the Body tab.
 - **No duplicates:** a training that both Lanista and Technogym have is transferred once, from Technogym unless you choose otherwise for that training.
 - **Automatic sync** every 6 hours, only with a network connection, plus a "Sync now" button.
-- **Strength** as exercise sessions in Health Connect (from Lanista one per training day): strength training with one segment per set (exercise type, repetitions), distances, body weight. Whatever Health Connect cannot represent (e.g. the load per set in kg) goes into the session notes as text.
+- **Strength** (Lanista, Technogym) as exercise sessions in Health Connect (from Lanista one per training day): strength training with one segment per set (exercise type, repetitions), distances, body weight. Whatever Health Connect cannot represent (e.g. the load per set in kg) goes into the session notes as text.
 - **Transparent:** for every training the app shows what came from the service, how it is stored in Health Connect, and what could not be transferred.
 - **Body weight** in the overview: the latest value in Health Connect, whichever app wrote it (scale, Fitbit, ...).
 - **Preview (dry run):** shows what would be transferred without writing anything.
 - **Cardio machines** (Technogym): heart rate, power, cadence, speed, ascent, floors and calories, each session on its own.
-- **Edits and deletions** in the services are carried over.
+- **Edits and deletions** in the services are carried over, also when a measurement is deleted at vicoach.
 - **Optional: estimated active calories** for Lanista (off by default, deliberately conservative). Body weight comes from Health Connect. See [docs/MAPPING.md](docs/MAPPING.md#calories-optional-off-by-default).
 - **Developer mode** (tap the version in the settings seven times): log of all requests (redacted), sync decisions, raw data, token claims.
 - **German and English UI**, following the system language.
@@ -89,10 +97,10 @@ If Lanista Sync is already uninstalled, delete its data in Health Connect under 
 
 ## Privacy
 
-- The Lanista password is sent only to log in and is never stored.
-- A Technogym login lasts one hour, so email and password are stored after you agree, encrypted like the Lanista token. Disconnecting deletes them.
-- The vicoach password is never stored either, only a login session, encrypted in the same way. The measurements shown in the app stay on the device and are deleted when vicoach is disconnected.
-- The Lanista login token is stored encrypted with a key in the Android Keystore (AES-256-GCM).
+- The passwords for Lanista and vicoach are sent only to log in and are never stored. The app keeps the login token of Lanista and the login session of vicoach.
+- A Technogym login lasts one hour, so email and password are stored after you agree, encrypted as well. Disconnecting deletes them.
+- Everything a login needs is stored encrypted with a key in the Android Keystore (AES-256-GCM).
+- Body measurements stay on the device, apart from what goes to Health Connect. Disconnecting vicoach deletes them from the app.
 - Data only flows between the connected services and Health Connect on the device. There are no servers of our own, no analytics and no ads.
 - The debug log redacts tokens, sessions, cookies, email addresses and password fields before anything is stored or shared. Answers from vicoach are never logged.
 - `allowBackup` is off.
@@ -129,7 +137,7 @@ Screenshot tests render the screens with made-up sample data (light, dark, Germa
 ./gradlew recordRoborazziDebug   # after an intended UI change: update the references
 ```
 
-JVM unit tests for the mapping and the sync engine against a simulated Lanista (Ktor `MockEngine`) and a simulated Health Connect. No requests go to real servers. Covered among others: change detection, deletions, time window, expired token, preview without writes, calorie estimate, and that the password and token never end up in the log.
+JVM unit tests for the mapping and the sync engine against simulated services (Lanista, Technogym and vicoach, with the Ktor `MockEngine`) and a simulated Health Connect. No requests go to real servers. Covered among others: change detection, deletions, time window, expired token, preview without writes, calorie estimate, the same training in two services, body measurements, and that passwords, tokens and sessions never end up in the log.
 
 ## CI and release (GitHub Actions)
 
