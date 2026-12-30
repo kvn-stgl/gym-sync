@@ -146,7 +146,8 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
             ) {
                 Head(m, previous)
                 if (historyValues(all).isNotEmpty()) DetailCard(R.string.history_title) { HistoryChart(all, m.ledgerId) }
-                if (m.isRated()) Text(stringResource(R.string.ratings_by, service), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (m.isRated()) Text(listOfNotNull(stringResource(R.string.ratings_by, service), if (m.scales().any { it.ranges.isNotEmpty() }) stringResource(R.string.ratings_tap) else null).joinToString(" "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sections.forEach { (name, content) ->
                     Column(Modifier.onPlaced { starts[name] = it.positionInParent().y.roundToInt() }, Arrangement.spacedBy(spacing.lg), content = content)
                 }
@@ -165,9 +166,12 @@ fun MeasurementContent(m: LedgerMeasurement, all: List<LedgerMeasurement>, modif
 internal fun LedgerMeasurement.previousIn(all: List<LedgerMeasurement>) =
     all.filter { it.source == source && it.instant < instant }.maxByOrNull { it.instant }
 
-/** Whether there is a scale in one of the sections. The biological age says itself whose estimate it is. */
-private fun LedgerMeasurement.isRated() = waterBalance != null || heartRating != null || oxygenRating != null || hrvRating != null ||
-    (listOf(muscle, fatMass, visceralFat, cellFitness) + muscleParts.values).any { it?.rating != null }
+/** What the sections show as a [RatingScale]; those with ranges can be tapped. The biological age says itself whose estimate it is. */
+private fun LedgerMeasurement.scales() = listOfNotNull(muscle?.rating, fatMass?.rating, visceralFat?.rating, waterBalance, cellFitness?.rating,
+    oxygenRating.takeIf { oxygenPercent != null }, heartRating.takeIf { heartRate != null }, hrvRating.takeIf { hrvMs != null })
+
+/** The scale of the regions belongs to the figure: it is rated too, but a tap on it does nothing. */
+private fun LedgerMeasurement.isRated() = scales().isNotEmpty() || muscleParts.values.any { it.rating != null }
 
 @Composable
 private fun BodySection(m: LedgerMeasurement, previous: LedgerMeasurement?, service: String) {

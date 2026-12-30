@@ -32,6 +32,7 @@ import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import gdn.stieglitz.gymsync.data.BodyPart
 import gdn.stieglitz.gymsync.data.LedgerMeasurement
+import gdn.stieglitz.gymsync.data.RatedValue
 import gdn.stieglitz.gymsync.data.Rating
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.SyncCounts
@@ -96,6 +97,20 @@ class BodyTest {
         show()
         assertTrue(top("Change since") < top("History") && top("History") < top("Muscles by region"))
         compose.onAllNodesWithText("The ratings on this page are from vicoach", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a tap on a level is only offered if a scale reacts to it`() {
+        fun RatedValue.plain() = copy(rating = rating?.copy(ranges = emptyList()))
+        // The regions keep their ranges, but their scale cannot be tapped
+        var shown by mutableStateOf(m)
+        compose.setContent { GymSyncTheme { MeasurementContent(shown, BodySamples.all, now = soon) } }
+        compose.onNodeWithText("tap a level", substring = true).assertExists()
+        shown = m.copy(muscle = m.muscle?.plain(), fatMass = m.fatMass?.plain(), visceralFat = m.visceralFat?.plain(), cellFitness = m.cellFitness?.plain(),
+            waterBalance = m.waterBalance?.copy(ranges = emptyList()), heartRating = m.heartRating?.copy(ranges = emptyList()),
+            oxygenRating = m.oxygenRating?.copy(ranges = emptyList()), hrvRating = m.hrvRating?.copy(ranges = emptyList()))
+        compose.onNodeWithText("The ratings on this page are from vicoach.").assertExists()
+        compose.onNodeWithText("tap a level", substring = true).assertDoesNotExist()
     }
 
     @Test
