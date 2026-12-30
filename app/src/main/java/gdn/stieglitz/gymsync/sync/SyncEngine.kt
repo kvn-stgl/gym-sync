@@ -29,6 +29,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.reflect.KClass
@@ -147,17 +148,20 @@ class SyncEngine(
         forceOnly: Set<SourceId>? = null,
         /** Not read this time, for example because Health Connect permissions are missing */
         skip: Set<SourceId> = emptySet(),
+        /** Body measurements older than this many days are left alone; 0 = none is too old */
+        measurementDays: Int = 0,
     ): RunResult = lock.withLock {
+        val measurementsFrom = if (measurementDays > 0) clock.instant().minus(Duration.ofDays(measurementDays.toLong())) else null
         // Preferred sources first, so the others already see which of their workouts are duplicates
         val ordered = sources.sortedByDescending { it.id.rank }
         val released = ordered.associateWith { released(it) }
         val runs = ordered.filter { it.id !in skip }.mapNotNull {
-            runSource(it, windowDays, dryRun || (force && (forceOnly == null || it.id in forceOnly)), dryRun, calories)
+            runSource(it, windowDays, dryRun || (force && (forceOnly == null || it.id in forceOnly)), dryRun, calories, measurementsFrom)
         }.map { run ->
             // What a later source did can release a workout that was still held when this one ran
             val source = sources.first { it.id == run.source }
             if (dryRun || run.result == null || (released(source) - released.getValue(source)).isEmpty()) return@map run
-            val again = runSource(source, windowDays, force = false, dryRun = false, calories) ?: return@map run
+            val again = runSource(source, windowDays, force = false, dryRun = false, calories, measurementsFrom) ?: return@map run
             if (again.result == null) again
             else run.copy(result = run.result + again.result.copy(daysUnchanged = 0))
         }.sortedBy { run -> sources.indexOfFirst { it.id == run.source } }
@@ -319,6 +323,7 @@ class SyncEngine(
         force: Boolean,
         dryRun: Boolean,
         calories: CalorieMode,
+        measurementsFrom: Instant?,
     ): SourceRun? = try {
         source.connect()?.let { session ->
             debug.log(DebugCategory.ENGINE, "${source.id}: start, window $windowDays days, force=$force, dryRun=$dryRun, zone=$zone, calories=$calories")
@@ -339,7 +344,7 @@ class SyncEngine(
                 batch = sync(source, session, overview, start, today, force, dryRun, calories, released, done)
                 result += batch.result
             }
-            result += syncMeasurements(source, session, force && !dryRun, dryRun)
+            result += syncMeasurements(source, session, force && !dryRun, dryRun, measurementsFrom)
             result = result.copy(requests = session.requests)
             debug.log(DebugCategory.ENGINE, "${source.id}: end, ${result.summary()}, ${session.requests} requests")
             SourceRun(source.id, result)
@@ -649,10 +654,12 @@ class SyncEngine(
     }
 
     /**
-     * Body measurements: all of them, however old, because they are few and far between. Each one is
-     * stored as soon as it is written, so nothing is lost if the run is stopped.
+     * Body measurements since [from], or all of them, because they are few and far between. Older ones are
+     * not loaded, but those already stored get types that are allowed by now, are finished if a run was
+     * stopped halfway, and are deleted if they are gone from the service. Each one is stored
+     * as soon as it is written, so nothing is lost if the run is stopped.
      */
-    private suspend fun syncMeasurements(source: TrainingSource, session: SourceSession, force: Boolean, dryRun: Boolean): SyncResult {
+    private suspend fun syncMeasurements(source: TrainingSource, session: SourceSession, force: Boolean, dryRun: Boolean, from: Instant?): SyncResult {
         val items = session.measurements() ?: return SyncResult(0, 0, 0, 0, 0)
         debug.log(DebugCategory.ENGINE, "${source.id}: ${items.size} body measurements listed")
         val now = clock.millis()
@@ -671,8 +678,13 @@ class SyncEngine(
             if (!dryRun && storage.token(source.id) == null) return SyncResult(0, 0, 0, 0, 0,
                 measurementsWritten = written, measurementsUnchanged = unchanged, measurementsSkipped = skipped, measurementsLocked = locked)
             val old = storage.syncState(source.id).measurements[item.id]
+            val stored = storage.ledger().measurements[key]
+            // Before the period: only what is stored counts, unless its records are half written
+            val before = from != null && item.time < from
+            if (before && (dryRun || old == null || (stored == null && old.signature != DELETING))) continue
+            val keep = before && old?.signature != DELETING
             // What is stored is enough, also to add a type that was not allowed so far
-            val known = storage.ledger().measurements[key]?.takeIf { !force && old?.signature == item.signature }
+            val known = stored?.takeIf { keep || (!force && old?.signature == item.signature) }
             if (!dryRun && known != null && old?.leftOut.orEmpty().none { canWrite(ExtraRecords.types.getValue(it)) }) { unchanged++; continue }
             val values = known ?: try {
                 session.measurement(item, zone, now).also { failedInARow = 0 }
@@ -717,7 +729,8 @@ class SyncEngine(
             storage.saveLedger(ledger.copy(measurements = ledger.measurements + (key to values.copy(
                 status = LedgerStatus.SYNCED, syncedAtMs = now, inHealthConnect = (refs + stuck).map { it.substringBefore(':') }.toSet()))))
             // Last: only now the measurement counts as done
-            remember(MeasurementState(item.signature, refs + stuck, notAllowed.map(ExtraRecords::name).toSet()))
+            // One that was kept as it is still counts as outdated for a longer period
+            remember(MeasurementState(if (keep) checkNotNull(old).signature else item.signature, refs + stuck, notAllowed.map(ExtraRecords::name).toSet()))
             written++
         }
         if (dryRun) return SyncResult(0, 0, 0, 0, 0, preview = Ledger(measurements = preview),

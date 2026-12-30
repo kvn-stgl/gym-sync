@@ -269,6 +269,14 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "+de-h1100dp")
+    fun settingsVicoach() {
+        Locale.setDefault(Locale.GERMAN)
+        val ui = settings()
+        shot("settings_vicoach_de") { SettingsContent(ui.copy(services = ui.services + (SourceId.VICOACH to ServiceUi(ServiceState.CONNECTED, syncedAtMs = SampleData.report.finishedAtEpochMs))), SettingsActions()) }
+    }
+
+    @Test
     fun trainings() = shot("trainings") {
         TrainingsContent(SampleData.ledger, debugMode = false)
     }

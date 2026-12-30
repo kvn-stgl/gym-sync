@@ -15,11 +15,13 @@ import androidx.work.await
 import androidx.work.workDataOf
 import gdn.stieglitz.gymsync.container
 import gdn.stieglitz.gymsync.data.AccessRestrictedException
+import gdn.stieglitz.gymsync.data.AppStore
 import gdn.stieglitz.gymsync.data.AuthExpiredException
 import gdn.stieglitz.gymsync.data.ClientOutdatedException
 import gdn.stieglitz.gymsync.data.DebugCategory
 import gdn.stieglitz.gymsync.data.SourceId
 import gdn.stieglitz.gymsync.data.SourceReport
+import gdn.stieglitz.gymsync.data.SourceResult
 import gdn.stieglitz.gymsync.data.MfaRequiredException
 import gdn.stieglitz.gymsync.data.SyncOutcome
 import gdn.stieglitz.gymsync.data.SyncReport
@@ -42,6 +44,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val force = inputData.getBoolean(KEY_FORCE, false)
         val only = inputData.getStringArray(KEY_FORCE_ONLY)?.map(SourceId::valueOf)?.toSet()
         // The report stores codes and numbers; the UI turns them into text in the current language
+        var tried = emptySet<SourceId>()
         suspend fun report(outcome: SyncOutcome, e: Exception? = null, run: RunResult? = null, blocked: Set<SourceId> = emptySet(), weightMissing: Boolean = false) {
             val ok = outcome == SyncOutcome.SUCCESS
             val r = run?.total
@@ -49,7 +52,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             c.debugLog.log(DebugCategory.WORKER, "Run finished (attempt ${runAttemptCount + 1}): $outcome" +
                 (r?.let { ", ${it.summary()}" } ?: "") + (detail?.let { ", $it" } ?: ""), error = !ok)
             c.store.saveReport(SyncReport(System.currentTimeMillis(), ok, outcome, r?.counts(), weightMissing, detail, r?.requests ?: 0,
-                run?.sources.orEmpty().map(SourceRun::report) + blocked.map { SourceReport(it, SyncOutcome.PERMISSIONS_MISSING) }, workId = id.toString()))
+                run?.sources.orEmpty().map(SourceRun::report) + blocked.map { SourceReport(it, SyncOutcome.PERMISSIONS_MISSING) }, workId = id.toString()), tried)
         }
         c.debugLog.log(DebugCategory.WORKER, "Worker started: force=$force, id=$id")
 
@@ -58,24 +61,30 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             c.debugLog.log(DebugCategory.WORKER, "Skipped: $OLD_PACKAGE is still installed")
             return Result.success()
         }
+        val asked = inputData.getBoolean(KEY_ASKED, false)
+        val resting = if (!asked && !isDue(c.store.vicoachLoadDays.first(), c.store.results.first()[SourceId.VICOACH], System.currentTimeMillis())) setOf(SourceId.VICOACH) else emptySet()
+        if (resting.isNotEmpty()) c.debugLog.log(DebugCategory.WORKER, "Left out until it is due or asked for: ${resting.joinToString()}")
+        val connected = c.store.connected() - resting
         // Not a failure, and no report: the last one may say why a service was logged out
-        if (c.store.connected().isEmpty()) return Result.success()
+        if (connected.isEmpty()) return Result.success()
+        tried = connected
         if (c.health.availability() != HealthConnectGateway.Availability.AVAILABLE) {
             report(SyncOutcome.HC_UNAVAILABLE)
             return Result.failure()
         }
-        val connected = c.store.connected()
         // A service that lacks permissions does not hold up the others
         val blocked = SourcePermissions.blocked(connected, c.health.granted())
         if (blocked.containsAll(connected)) {
-            report(SyncOutcome.PERMISSIONS_MISSING)
+            // Names the services: one that was left out has no part in this
+            report(SyncOutcome.PERMISSIONS_MISSING, blocked = blocked)
             return Result.failure()
         }
         return try {
             val mode = calorieMode(c)
             // A retry must not rewrite again what the first attempt already did
             val failed = if (runAttemptCount == 0) null else failedSources(c.store.lastReport.first(), id.toString())
-            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = forceOnly(only, failed), skip = blocked)
+            val r = c.engine().run(c.store.windowDays.first(), force, calories = mode, forceOnly = forceOnly(only, failed), skip = blocked + resting,
+                measurementDays = c.store.measurementDays.first())
             report(if (r.error == null && blocked.isNotEmpty()) SyncOutcome.PERMISSIONS_MISSING else r.error.outcome(), r.error, r, blocked, weightMissing = mode is CalorieMode.On && mode.weight == null)
             // Any source worth another try repeats the run; for the others that costs only the overview
             val errors = r.sources.mapNotNull { it.error }
@@ -111,7 +120,23 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         const val KEY_FORCE = "force"
         const val KEY_FORCE_ONLY = "force_only"
+        /** The user started this sync or did something that needs one, so it reads every service */
+        const val KEY_ASKED = "asked"
     }
+}
+
+/**
+ * Whether the automatic sync reads a source that is set to every [days] days, after its [last] result.
+ * A failure is tried again at the next run, and measurements that keep failing at least daily.
+ * A little early counts: the runs are about six hours apart and drift, so a day would otherwise become
+ * a day and a quarter.
+ */
+internal fun isDue(days: Int, last: SourceResult?, nowMs: Long): Boolean = when {
+    days <= AppStore.LOAD_MANUALLY -> false
+    last == null || last.again || last.report.outcome != SyncOutcome.SUCCESS -> true
+    // The clock was set back
+    last.finishedAtEpochMs > nowMs -> true
+    else -> nowMs - last.finishedAtEpochMs >= TimeUnit.DAYS.toMillis(if (last.incomplete) 1 else days.toLong()) - TimeUnit.HOURS.toMillis(3)
 }
 
 /** The sources a forced run reads in full: those asked for, of which a retry repeats only the ones that failed. null = all */
@@ -204,7 +229,7 @@ object SyncScheduler {
                     .fold(SyncRequest(force, only?.let(::setOf))) { all, info -> all + SyncRequest.fromTags(info.tags) }
                 val req = OneTimeWorkRequestBuilder<SyncWorker>()
                     .setConstraints(constraints)
-                    .setInputData(workDataOf(SyncWorker.KEY_FORCE to asked.force, SyncWorker.KEY_FORCE_ONLY to asked.only?.map { it.name }?.toTypedArray()))
+                    .setInputData(workDataOf(SyncWorker.KEY_ASKED to true, SyncWorker.KEY_FORCE to asked.force, SyncWorker.KEY_FORCE_ONLY to asked.only?.map { it.name }?.toTypedArray()))
                     .apply { asked.tags().forEach(::addTag) }
                     .build()
                 work.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, req).await()

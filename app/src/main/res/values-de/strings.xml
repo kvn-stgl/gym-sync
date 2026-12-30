@@ -179,9 +179,21 @@
     <string name="seg_weightlifting">Gewichtheben (allgemein)</string>
 
     <!-- Settings -->
-    <string name="period_hint">Wie weit zurück synchronisiert wird (automatisch alle 6 Stunden).</string>
+    <string name="period_hint">Wie weit zurück Trainings synchronisiert werden (automatisch alle 6 Stunden).</string>
     <string name="one_year">1 Jahr</string>
-    <string name="older_days_untouched">Ältere Tage in Health Connect bleiben unverändert. Körpermessungen werden immer vollständig abgeglichen.</string>
+    <string name="older_days_untouched">Ältere Tage in Health Connect bleiben unverändert.</string>
+    <string name="load_hint">Körpermessungen aus %1$s laden</string>
+    <string name="load_manual">Manuell</string>
+    <string name="load_daily">Täglich</string>
+    <string name="load_weekly">Wöchentlich</string>
+    <string name="load_2_weeks">Alle 2 Wochen</string>
+    <string name="load_manual_sub">Nur wenn du selbst einen Sync startest oder sie im Tab Körper neu lädst.</string>
+    <string name="load_auto_sub">Geladen werden nur neue Messungen, vorhandene nicht noch einmal. Startest du selbst einen Sync, wird immer nachgesehen.</string>
+    <string name="measurement_period_hint">Wie weit zurück Körpermessungen geladen werden</string>
+    <string name="two_years">2 Jahre</string>
+    <string name="five_years">5 Jahre</string>
+    <string name="all_measurements">Alle</string>
+    <string name="older_measurements_untouched">Ältere Messungen werden nicht geladen. Was schon in der App und in Health Connect ist, bleibt.</string>
     <string name="hc_status">Status</string>
     <string name="hc_status_unavailable">Nicht verfügbar oder Update nötig</string>
     <string name="hc_status_ready">Bereit: Die nötigen Berechtigungen sind erteilt</string>
@@ -197,7 +209,7 @@
     <string name="section_about">Über</string>
     <string name="about_text">%1$s nutzt die inoffiziellen Schnittstellen von Lanista, Technogym und vicoach für deine eigenen Konten und ist mit keinem von ihnen verbunden. Ändert einer davon seine App, kann der Sync ohne Vorwarnung ausfallen.</string>
     <string name="rewrite_confirm_title">Zeitraum neu schreiben?</string>
-    <string name="rewrite_confirm_text">Alle Trainings der letzten %1$s und alle Körpermessungen werden erneut aus den verbundenen Diensten gelesen und in Health Connect ersetzt. Das braucht mehr Anfragen als ein normaler Sync.</string>
+    <string name="rewrite_confirm_text">Alle Trainings der letzten %1$s und die Körpermessungen ihres eigenen Zeitraums werden erneut aus den verbundenen Diensten gelesen und in Health Connect ersetzt. Das braucht mehr Anfragen als ein normaler Sync.</string>
     <string name="rewrite_confirm">Neu schreiben</string>
     <string name="estimate_calories">Kalorien schätzen</string>
     <string name="estimate_calories_sub">Schreibt geschätzte aktive Kalorien je Lanista-Trainingstag nach Health Connect. Technogym liefert eigene Werte.</string>
@@ -276,7 +288,7 @@
     <string name="onboarding_hc_granted">Berechtigungen erteilt</string>
     <string name="onboarding_ready_title">Alles bereit</string>
     <string name="onboarding_ready_text">Der erste Sync überträgt deine letzten Trainings. Danach hält die App Health Connect selbst aktuell, etwa alle sechs Stunden.</string>
-    <string name="onboarding_ready_text_body">Der erste Sync überträgt alle deine Körpermessungen. Danach hält die App Health Connect selbst aktuell, etwa alle sechs Stunden.</string>
+    <string name="onboarding_ready_text_body">Der erste Sync überträgt alle deine Körpermessungen. Danach sieht die App einmal am Tag nach neuen. Wie oft, kannst du in den Einstellungen ändern.</string>
     <string name="onboarding_skip">Einrichtung überspringen</string>
     <string name="onboarding_next">Weiter</string>
     <string name="onboarding_first_sync">Ersten Sync starten</string>
