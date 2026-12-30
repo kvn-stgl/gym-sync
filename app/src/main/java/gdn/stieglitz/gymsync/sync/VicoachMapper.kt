@@ -70,6 +70,7 @@ object VicoachMapper {
             bodyFatPercent = overview.positive("fatMassValue", 100.0),
             leanMassKg = overview.positive("fatFreeMassValue", 100.0)?.let { percent -> weight?.let { it * percent / 100 } },
             waterKg = water.positive("total", MAX_KG),
+            waterRating = result.obj("water")?.rating("kg"),
             heartRate = result.data("ecg", "bpm").positive("avgHeartRate", 300.0),
             oxygenPercent = result.data("oxygen", "%").positive("spo2", 100.0),
             hrvMs = hrv.positive("rmssd", 1000.0),

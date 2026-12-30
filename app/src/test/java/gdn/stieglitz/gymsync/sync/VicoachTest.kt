@@ -165,7 +165,8 @@ class FakeVicoach {
                 "leftArm":{"data":{"total":2.0,"unit":"kg"},${rating(1)}},"rightArm":{"data":{"total":2.5,"unit":"kg"},${rating(7)}},
                 "trunk":{"data":{"total":13.5,"unit":"kg"},${rating(4)}},"leftLeg":{"data":{"total":5.7,"unit":"kg"},${rating(5)}},
                 "rightLeg":{"data":{"total":6.3,"unit":"kg"},${rating(6)}}},
-              "water":{"data":{"total":46.4,"intraCellularWater":28.0,"extraCellularWater":18.4,"unit":"kg"}},
+              "water":{"data":{"total":46.4,"intraCellularWater":28.0,"extraCellularWater":18.4,"unit":"kg"},
+                "rating":{"positionInRange":2,"numberOfRanges":3,"ranges":["<40,0kg","40,0-49,9kg",">49,9kg"]}},
               "waterBalance":{"data":{},${rating(5)}},
               "visceralFat":{"data":{"visceralFat":1.7,"unit":"kg"},${rating(4)}},
               "cellFitness":{"data":{"cellFitnessValue":6.3,"unit":"°"},${rating(6)}},
@@ -378,6 +379,7 @@ class VicoachTest {
         assertEquals(1.7, m.visceralFat!!.value, 0.0)
         assertEquals(28.0, m.waterInCellsKg!!, 0.0)
         assertEquals(Rating(5, 7), m.waterBalance)
+        assertEquals(Rating(2, 3, listOf(StepRange(max = 40.0), StepRange(40.0, 49.9), StepRange(min = 49.9))), m.waterRating)
         assertEquals(RatedValue(16.0, Rating(5, 7)), m.fatMass)
         assertEquals(mapOf(TissueKind.ESSENTIAL_FAT to 3.2, TissueKind.FAT_RESERVE to 8.8, TissueKind.EXCESS_FAT to 4.0), m.fatParts)
         assertEquals(20.0, m.hrvNormal!!.min, 0.0)
