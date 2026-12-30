@@ -1,4 +1,6 @@
-• Körpermessungen sind leichter zu lesen: Balken sind beschriftet, Skalen zeigen deinen Wert und die Grenzen der Stufen
-• Neu: Fettmasse mit ihren Teilen, BMI, Bewertungen für Herzfrequenz, HRV, Sauerstoff und Muskelmasse, dein eigener HRV-Normalbereich
-• Sprungmarken zu Körper, Stoffwechsel und Herz
-• Der nächste Sync lädt gespeicherte Messungen dafür einmal neu
+• Messungen haben jetzt Tabs: Übersicht, Körper, Stoffwechsel und Herz
+• Werte zeigen die Veränderung seit der letzten Messung
+• Körperwasser mit eigenem Wert und Bewertung
+• Messungen im Tab Körper neu laden, per Knopf oder durch Herunterziehen
+• Neu in den Einstellungen: wie oft (jetzt täglich) und wie weit zurück Körpermessungen automatisch geladen werden
+• Der nächste Sync, der vicoach liest, lädt gespeicherte Messungen einmal neu

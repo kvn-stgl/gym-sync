@@ -1,4 +1,6 @@
-• Body measurements are easier to read: bars are labelled, scales show your value and the limits of the levels
-• New: fat mass with its parts, BMI, ratings of heart rate, HRV, oxygen and muscle mass, your own normal HRV range
-• Marks that jump to body, metabolism and heart
-• The next sync loads stored measurements again once for this
+• Measurements now have tabs: overview, body, metabolism and heart
+• Values show the change since the last measurement
+• Body water with its own value and rating
+• Load measurements again on the Body tab, with a button or by pulling down
+• New in the settings: how often (now daily) and how far back body measurements are loaded automatically
+• The next sync that reads vicoach loads stored measurements again once
